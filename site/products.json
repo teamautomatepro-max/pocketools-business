@@ -1,0 +1,41 @@
+{
+ "updated": "build",
+ "products": [
+  {
+   "slug": "owner-tenant-portal",
+   "name": "Owner & Tenant Portal",
+   "trade": "Property managers",
+   "blurb": "One private link per owner: repair progress, quotes to sign, invoices, documents and messages.",
+   "status": "preview",
+   "date": "Mon, Dec 21",
+   "url": "https://business.getpocketools.com/tools/owner-tenant-portal/"
+  },
+  {
+   "slug": "job-portal",
+   "name": "Job Portal",
+   "trade": "Remodelers and contractors",
+   "blurb": "Progress, site photos, signed quotes and invoices in one link per homeowner.",
+   "status": "soon",
+   "date": "Mon, Dec 28",
+   "url": "https://business.getpocketools.com/tools/"
+  },
+  {
+   "slug": "document-collector",
+   "name": "Tax-season Document Collector",
+   "trade": "Accounting and bookkeeping firms",
+   "blurb": "Each client gets a checklist link to upload their documents. You see who is missing what.",
+   "status": "soon",
+   "date": "Mon, Jan 4",
+   "url": "https://business.getpocketools.com/tools/"
+  },
+  {
+   "slug": "clinic-intake",
+   "name": "Clinic Intake & Reminders",
+   "trade": "Clinics",
+   "blurb": "Online intake forms, appointment reminders and follow-ups for small practices.",
+   "status": "soon",
+   "date": "Mon, Jan 11",
+   "url": "https://business.getpocketools.com/tools/"
+  }
+ ]
+}

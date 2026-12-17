@@ -416,6 +416,12 @@ def main():
         out.write_text(doc, encoding='utf-8')
     urls = ''.join(f'<url><loc>{DOMAIN}{u}</loc></url>' for u in SITEMAP)
     (SITE / 'sitemap.xml').write_text(f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{urls}</urlset>\n')
+    # Product feed for the "More products" panel inside every Pocketools template.
+    feed = [{'slug': t['slug'], 'name': html.unescape(t['name']), 'trade': t['trade'], 'blurb': t['blurb'],
+             'status': t['status'], 'date': t['date'],
+             'url': f"{DOMAIN}/tools/{t['slug']}/" if t['status'] != 'soon' else f'{DOMAIN}/tools/'}
+            for t in TOOLS]
+    (SITE / 'products.json').write_text(json.dumps({'updated': 'build', 'products': feed}, indent=1) + '\n')
     if bad:
         print('BUILD PROBLEMS:\n  ' + '\n  '.join(sorted(set(bad))))
         sys.exit(1)
