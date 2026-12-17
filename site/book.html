@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Book a call | Pocketools Business</title>
+<meta name="description" content="Book a 15-minute call about setup, customization or a custom build.">
+<link rel="canonical" href="https://business.getpocketools.com/book">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Book a call | Pocketools Business">
+<meta property="og:description" content="Book a 15-minute call about setup, customization or a custom build.">
+<meta property="og:url" content="https://business.getpocketools.com/book">
+<meta property="og:image" content="https://business.getpocketools.com/img/otp-og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/site.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="wrap top light"><a class="brand" href="/"><span class="mark" aria-hidden="true">P</span>Pocketools Business</a><nav class="nav" aria-label="Main"><a href="/tools/">Tools</a><a href="/pricing">Pricing</a><a href="/about">About</a><a class="btn-sm" href="/book">Book a call</a></nav></header>
+<main id="main"><div class="wrap page-hero"><h1>Book a 15-minute call</h1><p>Tell us a little about your business. We reply within one working day with a time that suits you.</p></div>
+<section style="padding-top:8px"><div class="wrap">
+<form class="lead stack" data-ok="Thanks! We'll reply within one working day.">
+<div class="field"><label for="b-name">Your name</label><input id="b-name" name="name" autocomplete="name" required></div>
+<div class="field"><label for="b-email">Email</label><input id="b-email" type="email" name="email" autocomplete="email" required></div>
+<div class="field"><label for="b-company">Business name</label><input id="b-company" name="company" autocomplete="organization"></div>
+<div class="field"><label for="b-tool">Which tool?</label><select id="b-tool" name="tool"><option value="">Not sure yet</option><option value="owner-tenant-portal">Owner &amp; Tenant Portal</option><option value="job-portal">Job Portal</option><option value="document-collector">Tax-season Document Collector</option><option value="clinic-intake">Clinic Intake &amp; Reminders</option><option value="custom">Something custom</option></select></div>
+<div class="field"><label for="b-msg">What would you like it to do?</label><textarea id="b-msg" name="message"></textarea></div>
+<input type="hidden" name="niche" value="call-request">
+<input class="hp" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+<div><button class="btn btn-red" type="submit">Request a call</button></div>
+<div class="form-msg" role="status" aria-live="polite"></div>
+</form>
+<script>(function(){var p=new URLSearchParams(location.search),t=p.get('tool'),s=document.getElementById('b-tool');if(t&&s)s.value=t;var pl=p.get('plan'),m=document.getElementById('b-msg');if(pl&&m&&!m.value)m.value=pl==='fullstack'?'I am interested in a full-stack upgrade.':'I would like help with setup and customization.';})();</script>
+</div></section></main>
+<footer><div class="wrap row"><div>Fahim Feroz Ali with Pocketools. Tools that run on your own Google account.</div><nav aria-label="Footer"><a href="/tools/">Tools</a><a href="/pricing">Pricing</a><a href="/about">About</a><a href="/book">Contact</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a></nav></div></footer>
+<script>window.PTB_BUY={};</script>
+<script src="/assets/site.js" defer></script>
+</body>
+</html>

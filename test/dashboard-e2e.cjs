@@ -1,0 +1,52 @@
+// Dashboard in demo mode: board renders, drawer opens, stage moves, no JS errors, phone fits.
+const { chromium } = require('playwright');
+const http = require('http'); const fs = require('fs'); const path = require('path');
+const out = process.argv[2] || '/tmp/dash-shots';
+fs.mkdirSync(out, { recursive: true });
+const root = path.join(__dirname, '..', 'site');
+const server = http.createServer((req, res) => {
+  let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+  if (p.endsWith('/')) p += 'index.html';
+  const f = path.join(root, p);
+  if (!f.startsWith(root) || !fs.existsSync(f)) { res.statusCode = 404; return res.end(); }
+  res.setHeader('content-type', 'text/html'); fs.createReadStream(f).pipe(res);
+}).listen(0);
+(async () => {
+  const url = `http://127.0.0.1:${server.address().port}/admin/?demo=1`;
+  const browser = await chromium.launch();
+  const errors = [];
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('dialog', (d) => d.accept());
+  await page.route('**/fonts.googleapis.com/**', (r) => r.abort());
+  await page.goto(url);
+  await page.waitForSelector('.card');
+  const counts = await page.$$eval('.col', (cols) => cols.map((c) => c.querySelectorAll('.card').length));
+  if (counts.join() !== '2,1,1,1') throw new Error('counts ' + counts);
+  await page.screenshot({ path: out + '/desktop.png', fullPage: true });
+  await page.click('.col[data-stage="New"] .card');
+  await page.waitForSelector('.drawer.open'); await page.waitForTimeout(350);
+  await page.screenshot({ path: out + '/drawer.png' });
+  await page.click('#d-stages button:has-text("In progress")'); await page.click('#m-yes');
+  await page.waitForFunction(() => document.querySelectorAll('.col[data-stage="In progress"] .card').length === 2);
+  const key = await page.textContent('#d-license');
+  if (!/PT-DEMO/.test(key)) throw new Error('no key shown: ' + key);
+  await page.fill('#d-note', 'Called, booked setup');
+  await page.click('#d-add');
+  await page.waitForFunction(() => /Called, booked setup/.test(document.getElementById('d-notes').textContent));
+  await page.keyboard.press('Escape');
+  await page.fill('#q', 'ortiz');
+  const vis = await page.$$eval('.card', (c) => c.length);
+  if (vis !== 1) throw new Error('search shows ' + vis);
+  const phone = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  phone.on('pageerror', (e) => errors.push(e.message));
+  await phone.route('**/fonts.googleapis.com/**', (r) => r.abort());
+  await phone.goto(url);
+  await phone.waitForSelector('.card');
+  const overflow = await phone.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  if (overflow > 0) throw new Error('page scrolls sideways by ' + overflow);
+  await phone.screenshot({ path: out + '/phone.png' });
+  await browser.close(); server.close();
+  if (errors.length) throw new Error('JS errors: ' + errors.join(' | '));
+  console.log('dashboard e2e ok');
+})().catch((e) => { console.error(e); server.close(); process.exit(1); });

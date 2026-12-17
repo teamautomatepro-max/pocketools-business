@@ -1,0 +1,449 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Leads · Pocketools Business</title>
+<meta name="claude:search" content="A private lead board for a small software seller. Leads sit in New, In progress, Done and Lost columns; open one to see details, move it, manage its licence key and add notes. Kanban style CRM dashboard.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#0E1A2B;--ink2:#3A4556;--muted:#5B6474;--line:#E6E9EF;--soft:#F5F7FA;--red:#EA3639;--red-dark:#C9262A;--red-soft:#FDE9E7;--green:#1f7a4d;--green-soft:#E4F3EA;--blue:#2752A8;--blue-soft:#EAF0FB;--grey-soft:#EEF0F4}
+*{box-sizing:border-box}
+body{margin:0;font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);background:var(--soft);font-size:15px}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+.top{background:#fff;border-bottom:1px solid var(--line)}
+.top-in{max-width:1400px;margin:0 auto;padding:14px 24px;display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between}
+.brand{display:flex;align-items:center;gap:10px;font-family:"Bricolage Grotesque",sans-serif;font-weight:800;font-size:19px}
+.mark{width:28px;height:28px;border-radius:8px;background:var(--red);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:15px}
+.tag{font-family:Inter,sans-serif;font-size:11px;font-weight:600;letter-spacing:.08em;color:var(--muted);border:1px solid #D5DAE3;border-radius:6px;padding:3px 7px}
+.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.tools input,.tools select{height:40px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:#fff;min-width:0}
+.tools input{width:220px}
+.btn{height:40px;border:1px solid var(--line);background:#fff;border-radius:10px;padding:0 14px;font-weight:600}
+.btn:hover{border-color:#C5CBD6}
+.btn.primary{background:var(--ink);border-color:var(--ink);color:#fff}
+.btn.red{background:var(--red);border-color:var(--red);color:#fff}
+.btn.small{height:34px;font-size:14px;padding:0 12px}
+.wrap{max-width:1400px;margin:0 auto;padding:20px 24px 48px}
+.notice{margin:0 0 16px;padding:12px 16px;border-radius:12px;background:var(--blue-soft);color:var(--blue);font-weight:500}
+.notice.err{background:var(--red-soft);color:var(--red-dark)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:18px}
+.stat{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.stat p{margin:0;color:var(--muted);font-size:13px;font-weight:500}
+.stat strong{display:block;font-family:"Bricolage Grotesque",sans-serif;font-size:28px;margin-top:4px}
+.board{display:grid;grid-template-columns:repeat(4,minmax(260px,1fr));gap:14px;overflow-x:auto;padding-bottom:6px}
+.col{background:var(--grey-soft);border-radius:16px;padding:12px;min-height:320px;display:flex;flex-direction:column;gap:10px}
+.col.over{outline:2px dashed var(--blue);outline-offset:-4px}
+.col h2{margin:2px 4px 4px;font-size:14px;font-weight:600;display:flex;justify-content:space-between;align-items:center}
+.col h2 span.count{background:#fff;border-radius:999px;padding:2px 9px;font-size:12px;color:var(--muted)}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:8px}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px;text-align:left;width:100%;display:flex;flex-direction:column;gap:6px}
+.card:hover{border-color:#C5CBD6;box-shadow:0 6px 16px -10px rgba(14,26,43,.35)}
+.card .name{font-weight:600}
+.card .meta{font-size:13px;color:var(--muted)}
+.pills{display:flex;flex-wrap:wrap;gap:6px}
+.pill{font-size:12px;font-weight:600;padding:3px 8px;border-radius:999px;background:var(--soft);color:var(--ink2)}
+.pill.paid{background:var(--green-soft);color:var(--green)}
+.pill.src{background:var(--blue-soft);color:var(--blue)}
+.empty{color:var(--muted);font-size:13px;padding:8px 4px}
+.drawer-bg{position:fixed;inset:0;background:rgba(14,26,43,.35);display:none}
+.drawer-bg.open{display:block}
+.drawer{position:fixed;top:0;right:0;height:100vh;width:min(520px,100%);background:#fff;box-shadow:-20px 0 40px -20px rgba(14,26,43,.4);transform:translateX(100%);transition:transform .2s ease,visibility .2s;visibility:hidden;display:flex;flex-direction:column}
+.drawer.open{transform:none;visibility:visible}
+.dh{padding:20px 22px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.dh h3{margin:0;font-family:"Bricolage Grotesque",sans-serif;font-size:24px}
+.dh p{margin:4px 0 0;color:var(--muted)}
+.db{padding:18px 22px;overflow-y:auto;flex:1;display:flex;flex-direction:column;gap:18px}
+.section h4{margin:0 0 8px;font-size:12px;letter-spacing:.06em;color:var(--muted);text-transform:uppercase}
+dl{margin:0;display:grid;grid-template-columns:120px 1fr;gap:6px 12px}
+dt{color:var(--muted)}dd{margin:0;word-break:break-word}
+.stages{display:flex;flex-wrap:wrap;gap:8px}
+.stages button[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.msg{background:var(--soft);border-radius:10px;padding:12px;white-space:pre-wrap;line-height:1.5}
+.notes{white-space:pre-wrap;line-height:1.55;font-size:14px;color:var(--ink2);background:var(--soft);border-radius:10px;padding:12px;max-height:220px;overflow:auto}
+.row{display:flex;gap:8px}
+.row textarea{flex:1;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:10px}
+.key{font-family:ui-monospace,Menlo,monospace;background:var(--soft);padding:4px 8px;border-radius:6px}
+.modal-bg{position:fixed;inset:0;background:rgba(14,26,43,.45);display:none;align-items:center;justify-content:center;padding:16px;z-index:20}
+.modal-bg.open{display:flex}
+.modal{background:#fff;border-radius:16px;padding:22px;max-width:420px;width:100%;box-shadow:0 30px 60px -20px rgba(14,26,43,.5)}
+.modal h3{margin:0 0 8px;font-size:18px}.modal p{margin:0 0 18px;color:var(--ink2);line-height:1.5;white-space:pre-line}
+.modal .row{justify-content:flex-end}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 18px;border-radius:12px;display:none;max-width:90vw}
+.toast.show{display:block}
+a{color:var(--blue)}
+@media (max-width:700px){.tools input{width:100%}.tools{width:100%}.board{grid-template-columns:repeat(4,minmax(240px,85vw))}}
+</style>
+</head>
+<body>
+<header class="top"><div class="top-in">
+  <div class="brand"><span class="mark" aria-hidden="true">P</span>Leads <span class="tag">PRIVATE</span></div>
+  <div class="tools">
+    <input id="q" type="search" placeholder="Search name, email, company" aria-label="Search leads">
+    <select id="toolFilter" aria-label="Filter by tool"><option value="">All tools</option></select>
+    <button class="btn" id="refresh" type="button">Refresh</button>
+  </div>
+</div></header>
+
+<main class="wrap">
+  <p class="notice" id="notice" hidden></p>
+  <section class="stats" aria-label="Summary">
+    <div class="stat"><p>New</p><strong id="s-new">0</strong></div>
+    <div class="stat"><p>In progress</p><strong id="s-prog">0</strong></div>
+    <div class="stat"><p>Done this month</p><strong id="s-done">0</strong></div>
+    <div class="stat"><p>New leads, last 7 days</p><strong id="s-week">0</strong></div>
+  </section>
+  <section class="board" id="board" aria-label="Lead board"></section>
+</main>
+
+<div class="drawer-bg" id="drawerBg"></div>
+<aside class="drawer" id="drawer" aria-hidden="true" aria-labelledby="d-name">
+  <div class="dh">
+    <div><h3 id="d-name"></h3><p id="d-sub"></p></div>
+    <button class="btn small" id="close" type="button" aria-label="Close">Close</button>
+  </div>
+  <div class="db">
+    <div class="section"><h4>Stage</h4><div class="stages" id="d-stages"></div><p class="empty" id="d-stage-hint"></p></div>
+    <div class="section"><h4>Details</h4><dl id="d-details"></dl></div>
+    <div class="section" id="d-msg-wrap"><h4>Message</h4><div class="msg" id="d-msg"></div></div>
+    <div class="section"><h4>Licence</h4><p id="d-license" style="margin:0"></p></div>
+    <div class="section"><h4>Notes and history</h4>
+      <div class="row" style="margin-bottom:10px"><textarea id="d-note" placeholder="Add a note" aria-label="New note"></textarea><button class="btn primary" id="d-add" type="button">Add</button></div>
+      <div class="notes" id="d-notes"></div>
+    </div>
+  </div>
+</aside>
+<div class="modal-bg" id="modalBg"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="m-title">
+  <h3 id="m-title"></h3><p id="m-text"></p>
+  <div class="row"><button class="btn" id="m-no" type="button">Cancel</button><button class="btn primary" id="m-yes" type="button">Confirm</button></div>
+</div></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+  'use strict';
+  var STAGES = ['New', 'In progress', 'Done', 'Lost'];
+  var COLORS = { 'New': '#2752A8', 'In progress': '#D97706', 'Done': '#1f7a4d', 'Lost': '#8a93a3' };
+  var DEMO = /[?&]demo=1\b/.test(location.search);
+  var state = { leads: [], tools: [], open: null };
+  var $ = function (id) { return document.getElementById(id); };
+
+  /* ---------- data ---------- */
+  function api(method, path, body) {
+    if (DEMO) return demoApi(method, path, body);
+    return fetch('/api/admin/' + path, {
+      method: method,
+      credentials: 'same-origin',
+      headers: body ? { 'content-type': 'application/json' } : {},
+      body: body ? JSON.stringify(body) : undefined
+    }).then(function (r) {
+      return r.json().catch(function () { return { ok: false, error: 'bad_response' }; }).then(function (j) {
+        if (r.status === 401) j.error = 'unauthorized';
+        return j;
+      });
+    }).catch(function () { return { ok: false, error: 'offline' }; });
+  }
+
+  function load() {
+    return api('GET', 'leads').then(function (res) {
+      if (!res.ok) return showNotice(errorText(res.error), true);
+      hideNotice();
+      state.leads = res.leads || [];
+      state.tools = res.tools || [];
+      fillToolFilter();
+      render();
+      if (DEMO) showNotice('Demo data. Nothing here is real and no emails are sent.', false);
+    });
+  }
+
+  function errorText(code) {
+    return ({
+      unauthorized: 'You are signed out. Reload the page to sign in again.',
+      not_configured: 'The leads sheet is not connected yet (Cloudflare secrets missing).',
+      offline: 'Could not reach the server. Check your connection and press Refresh.'
+    })[code] || 'Something went wrong (' + code + '). Press Refresh to try again.';
+  }
+
+  /* ---------- rendering (textContent only: lead data comes from public forms) ---------- */
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text !== undefined && text !== null) n.textContent = text;
+    return n;
+  }
+
+  function ago(iso) {
+    var t = Date.parse(iso);
+    if (!t) return '';
+    var m = Math.round((Date.now() - t) / 60000);
+    if (m < 60) return m + 'm ago';
+    var h = Math.round(m / 60);
+    if (h < 48) return h + 'h ago';
+    return Math.round(h / 24) + 'd ago';
+  }
+
+  function toolName(slug) {
+    var t = state.tools.filter(function (x) { return x.slug === slug; })[0];
+    return t ? t.name : (slug || 'No tool');
+  }
+
+  function visible() {
+    var q = $('q').value.trim().toLowerCase();
+    var tool = $('toolFilter').value;
+    return state.leads.filter(function (l) {
+      if (tool && l.tool !== tool) return false;
+      if (!q) return true;
+      return [l.name, l.email, l.company, l.niche, l.source].join(' ').toLowerCase().indexOf(q) >= 0;
+    });
+  }
+
+  function render() {
+    var list = visible();
+    var board = $('board');
+    board.textContent = '';
+    STAGES.forEach(function (stage) {
+      var items = list.filter(function (l) { return l.stage === stage; });
+      var col = el('div', 'col');
+      col.dataset.stage = stage;
+      var h = el('h2');
+      var label = el('span');
+      var dot = el('span', 'dot'); dot.style.background = COLORS[stage];
+      label.appendChild(dot); label.appendChild(document.createTextNode(stage));
+      h.appendChild(label); h.appendChild(el('span', 'count', String(items.length)));
+      col.appendChild(h);
+      if (!items.length) col.appendChild(el('p', 'empty', stage === 'New' ? 'No new leads.' : 'Nothing here.'));
+      items.forEach(function (l) { col.appendChild(card(l)); });
+      col.addEventListener('dragover', function (e) { e.preventDefault(); col.classList.add('over'); });
+      col.addEventListener('dragleave', function () { col.classList.remove('over'); });
+      col.addEventListener('drop', function (e) {
+        e.preventDefault(); col.classList.remove('over');
+        var id = e.dataTransfer.getData('text/plain');
+        if (id) moveStage(id, stage);
+      });
+      board.appendChild(col);
+    });
+    stats();
+    if (state.open) openLead(state.open, true);
+  }
+
+  function card(l) {
+    var b = el('button', 'card');
+    b.type = 'button';
+    b.draggable = true;
+    b.addEventListener('dragstart', function (e) { e.dataTransfer.setData('text/plain', l.id); });
+    b.addEventListener('click', function () { openLead(l.id); });
+    b.appendChild(el('span', 'name', l.name || l.email));
+    b.appendChild(el('span', 'meta', (l.company ? l.company + ' · ' : '') + ago(l.stage === 'New' ? l.createdAt : l.stageChangedAt)));
+    var pills = el('span', 'pills');
+    pills.appendChild(el('span', 'pill', toolName(l.tool)));
+    if (l.paidAt) pills.appendChild(el('span', 'pill paid', 'Paid' + (l.amount ? ' ' + l.amount : '')));
+    if (l.source) pills.appendChild(el('span', 'pill src', l.source));
+    b.appendChild(pills);
+    return b;
+  }
+
+  function stats() {
+    var now = Date.now();
+    var month = new Date(); month.setDate(1); month.setHours(0, 0, 0, 0);
+    var c = function (fn) { return state.leads.filter(fn).length; };
+    $('s-new').textContent = c(function (l) { return l.stage === 'New'; });
+    $('s-prog').textContent = c(function (l) { return l.stage === 'In progress'; });
+    $('s-done').textContent = c(function (l) { return l.stage === 'Done' && Date.parse(l.stageChangedAt) >= month.getTime(); });
+    $('s-week').textContent = c(function (l) { return now - Date.parse(l.createdAt) < 7 * 86400000; });
+  }
+
+  function fillToolFilter() {
+    var sel = $('toolFilter');
+    var current = sel.value;
+    while (sel.options.length > 1) sel.remove(1);
+    state.tools.forEach(function (t) {
+      var o = document.createElement('option');
+      o.value = t.slug; o.textContent = t.name;
+      sel.appendChild(o);
+    });
+    sel.value = current;
+  }
+
+  /* ---------- drawer ---------- */
+  function openLead(id, keepScroll) {
+    var l = state.leads.filter(function (x) { return x.id === id; })[0];
+    if (!l) return closeDrawer();
+    state.open = id;
+    $('d-name').textContent = l.name || l.email;
+    $('d-sub').textContent = (l.company || 'No company') + ' · ' + toolName(l.tool);
+
+    var stages = $('d-stages');
+    stages.textContent = '';
+    STAGES.forEach(function (s) {
+      var b = el('button', 'btn small', s);
+      b.type = 'button';
+      b.setAttribute('aria-pressed', String(l.stage === s));
+      b.addEventListener('click', function () { if (l.stage !== s) moveStage(l.id, s); });
+      stages.appendChild(b);
+    });
+    $('d-stage-hint').textContent = l.stage === 'New'
+      ? 'Moving to In progress issues a licence key and emails the copy link.'
+      : l.stage === 'In progress' ? 'Moves to Done by itself when the client installs their copy.' : '';
+
+    var dl = $('d-details');
+    dl.textContent = '';
+    [['Email', l.email, 'mailto'], ['Company', l.company], ['Niche', l.niche], ['Tool', toolName(l.tool)],
+     ['Source', l.source], ['Page', l.page], ['Created', fmt(l.createdAt)], ['Paid', l.paidAt ? fmt(l.paidAt) + (l.amount ? ' · ' + l.amount : '') : ''],
+     ['Installed', fmt(l.installedAt)], ['Last email', fmt(l.lastEmailAt)]].forEach(function (r) {
+      if (!r[1]) return;
+      dl.appendChild(el('dt', '', r[0]));
+      var dd = el('dd');
+      if (r[2] === 'mailto') {
+        var a = el('a', '', r[1]); a.href = 'mailto:' + encodeURIComponent(r[1]).replace('%40', '@'); dd.appendChild(a);
+      } else dd.textContent = r[1];
+      dl.appendChild(dd);
+    });
+
+    $('d-msg-wrap').hidden = !l.message;
+    $('d-msg').textContent = l.message || '';
+
+    var lic = $('d-license');
+    lic.textContent = '';
+    if (l.licenseKey) {
+      lic.appendChild(el('span', 'key', l.licenseKey));
+      lic.appendChild(document.createTextNode(' ' + (l.licenseStatus || '') + ' '));
+      var toggle = el('button', 'btn small', l.licenseStatus === 'active' ? 'Cancel licence' : 'Reactivate');
+      toggle.type = 'button';
+      toggle.addEventListener('click', function () {
+        var next = l.licenseStatus === 'active' ? 'cancelled' : 'active';
+        var go = function () { api('POST', 'lead', { id: l.id, fields: { licenseStatus: next } }).then(afterWrite('Licence ' + next)); };
+        if (next === 'cancelled') ask('Cancel this licence?', 'Their copy stops working at its next daily check.', go); else go();
+      });
+      lic.appendChild(toggle);
+    } else {
+      lic.textContent = 'Issued automatically when the lead moves to In progress.';
+    }
+
+    $('d-notes').textContent = l.notes || 'No notes yet.';
+    $('drawer').classList.add('open');
+    $('drawer').setAttribute('aria-hidden', 'false');
+    $('drawerBg').classList.add('open');
+    if (!keepScroll) $('d-note').value = '';
+  }
+
+  function fmt(iso) {
+    if (!iso) return '';
+    var d = new Date(iso);
+    return isNaN(d) ? iso : d.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+  }
+
+  function closeDrawer() {
+    state.open = null;
+    $('drawer').classList.remove('open');
+    $('drawer').setAttribute('aria-hidden', 'true');
+    $('drawerBg').classList.remove('open');
+  }
+
+  /* ---------- writes ---------- */
+  function moveStage(id, stage) {
+    var l = state.leads.filter(function (x) { return x.id === id; })[0];
+    if (!l || l.stage === stage) return;
+    var mails = stage === 'In progress' ? 'This emails the copy link and licence key to ' + l.email + '.'
+      : stage === 'Done' ? 'This emails the "you are live" message to ' + l.email + '.' : '';
+    var go = function () { api('POST', 'stage', { id: id, stage: stage }).then(afterWrite('Moved to ' + stage)); };
+    if (mails) ask('Move ' + (l.name || l.email) + ' to ' + stage + '?', mails, go); else go();
+  }
+
+  var pending = null;
+  function ask(title, text, onYes) {
+    pending = onYes;
+    $('m-title').textContent = title;
+    $('m-text').textContent = text;
+    $('modalBg').classList.add('open');
+    $('m-yes').focus();
+  }
+  function closeAsk() { pending = null; $('modalBg').classList.remove('open'); }
+  $('m-no').addEventListener('click', closeAsk);
+  $('m-yes').addEventListener('click', function () { var f = pending; closeAsk(); if (f) f(); });
+
+  function afterWrite(okText) {
+    return function (res) {
+      if (!res.ok) return toast(errorText(res.error));
+      var i = state.leads.findIndex(function (x) { return x.id === res.lead.id; });
+      if (i >= 0) state.leads[i] = res.lead;
+      render();
+      toast(res.warning ? res.warning : okText + (res.emailed ? ' · email sent' : ''));
+    };
+  }
+
+  $('d-add').addEventListener('click', function () {
+    var text = $('d-note').value.trim();
+    if (!text || !state.open) return;
+    api('POST', 'note', { id: state.open, text: text }).then(function (res) {
+      if (res.ok) $('d-note').value = '';
+      afterWrite('Note added')(res);
+    });
+  });
+
+  var toastTimer;
+  function toast(text) {
+    var t = $('toast');
+    t.textContent = text;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.classList.remove('show'); }, 3500);
+  }
+  function showNotice(text, isErr) { var n = $('notice'); n.textContent = text; n.hidden = false; n.classList.toggle('err', !!isErr); }
+  function hideNotice() { $('notice').hidden = true; }
+
+  $('close').addEventListener('click', closeDrawer);
+  $('drawerBg').addEventListener('click', closeDrawer);
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape') return;
+    if ($('modalBg').classList.contains('open')) closeAsk(); else if (state.open) closeDrawer();
+  });
+  $('q').addEventListener('input', render);
+  $('toolFilter').addEventListener('change', render);
+  $('refresh').addEventListener('click', load);
+  setInterval(function () { if (!document.hidden && !state.open) load(); }, 60000);
+
+  /* ---------- demo mode (?demo=1): fake leads, nothing is sent ---------- */
+  var demoData;
+  function demoApi(method, path, body) {
+    if (!demoData) {
+      var h = function (hrs) { return new Date(Date.now() - hrs * 3600000).toISOString(); };
+      demoData = {
+        tools: [{ slug: 'job-portal', name: 'Job Portal' }, { slug: 'document-collector', name: 'Document Collector' }, { slug: 'rent-repairs', name: 'Rent & Repairs Portal' }],
+        leads: [
+          { id: 'D1', createdAt: h(3), name: 'Dana Reyes', email: 'dana@example.com', company: 'Example Remodeling', niche: 'Remodelers', tool: 'job-portal', message: 'Clients text me all day for updates. Can this show photos?', source: 'linkedin-job-portal-tue', page: '/tools/job-portal', stage: 'New', stageChangedAt: h(3), notes: '' },
+          { id: 'D2', createdAt: h(30), name: 'Sam Patel', email: 'sam@example.com', company: 'Example Tax Co', niche: 'Accountants', tool: 'document-collector', message: '', source: 'linkedin-dm', page: '/tools/document-collector', stage: 'New', stageChangedAt: h(30), notes: '' },
+          { id: 'D3', createdAt: h(72), name: 'Lee Morgan', email: 'lee@example.com', company: 'Example Builders', niche: 'Remodelers', tool: 'job-portal', message: 'Ready to go.', source: 'gumroad', page: '', stage: 'In progress', stageChangedAt: h(20), licenseKey: 'PT-DEMO-AB12-CD34', licenseStatus: 'active', paidAt: h(20), amount: '$100', notes: '[demo] Paid $100\n[demo] Moved to In progress (email sent)' },
+          { id: 'D4', createdAt: h(240), name: 'Kim Ortiz', email: 'kim@example.com', company: 'Example Properties', niche: 'Landlords', tool: 'rent-repairs', message: '', source: 'linkedin-job-portal-mon', page: '', stage: 'Done', stageChangedAt: h(100), licenseKey: 'PT-DEMO-EF56-GH78', licenseStatus: 'active', paidAt: h(150), amount: '$100', installedAt: h(100), notes: '[demo] Installed. Marked Done.' },
+          { id: 'D5', createdAt: h(400), name: 'Alex Kim', email: 'alex@example.com', company: '', niche: '', tool: '', message: 'Just browsing.', source: 'direct', page: '/', stage: 'Lost', stageChangedAt: h(300), notes: '' }
+        ]
+      };
+    }
+    var find = function (id) { return demoData.leads.filter(function (l) { return l.id === id; })[0]; };
+    return new Promise(function (resolve) {
+      setTimeout(function () {
+        if (method === 'GET') return resolve({ ok: true, leads: demoData.leads.slice(), tools: demoData.tools });
+        var l = find(body.id);
+        if (!l) return resolve({ ok: false, error: 'not_found' });
+        if (path === 'stage') {
+          l.stage = body.stage; l.stageChangedAt = new Date().toISOString();
+          if (body.stage === 'In progress' && !l.licenseKey) { l.licenseKey = 'PT-DEMO-NEW1-KEY1'; l.licenseStatus = 'active'; }
+          l.notes = '[demo] Moved to ' + body.stage + (l.notes ? '\n' + l.notes : '');
+        } else if (path === 'note') {
+          l.notes = '[demo] ' + body.text + (l.notes ? '\n' + l.notes : '');
+        } else if (path === 'lead') {
+          Object.keys(body.fields || {}).forEach(function (k) { l[k] = body.fields[k]; });
+        }
+        resolve({ ok: true, lead: Object.assign({}, l), emailed: false });
+      }, 150);
+    });
+  }
+
+  load();
+})();
+</script>
+</body>
+</html>
