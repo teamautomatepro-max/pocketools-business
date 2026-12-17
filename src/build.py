@@ -21,7 +21,7 @@ DOMAIN = 'https://business.getpocketools.com'
 
 TOOLS = [
     {'slug': 'owner-tenant-portal', 'drop': '01', 'date': 'Mon, Dec 21', 'trade': 'Property managers',
-     'name': 'Owner &amp; Tenant Portal', 'status': 'preview', 'gumroad': '',
+     'name': 'Owner &amp; Tenant Portal', 'status': 'preview', 'gumroad': 'https://pocketools.gumroad.com/l/owner-tenant-portal',
      'blurb': 'One private link per owner: repair progress, quotes to sign, invoices, documents and messages.'},
     {'slug': 'job-portal', 'drop': '02', 'date': 'Mon, Dec 28', 'trade': 'Remodelers and contractors',
      'name': 'Job Portal', 'status': 'soon',
