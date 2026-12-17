@@ -34,7 +34,8 @@ test('new lead: row saved, admin alerted, lead thanked', () => {
   assert.equal(leads[0].message, '=HYPERLINK("x")', 'message round-trips');
   assert.ok(g.sheets.Leads.rows[1].some((c) => String(c).startsWith("'=")), 'formula is neutralised in the sheet');
   assert.equal(g.sent.length, 2);
-  assert.match(g.sent[0].subject, /^\[New lead\] Dana Reyes/);
+  assert.equal(g.sent[0].subject, 'LEAD ADDED TO BUSINESS PRODUCT LIST');
+  assert.match(g.sent[0].body, /Dana Reyes/);
   assert.equal(g.sent[0].to, 'owner@example.com');
   assert.equal(g.sent[1].to, 'dana@example.com');
   assert.match(g.sent[1].body, /https:\/\/example.com\/book/);
@@ -153,4 +154,57 @@ test('monday summary counts stages and sources', () => {
   assert.equal(g.sent.length, 1);
   assert.match(g.sent[0].subject, /2 new leads/);
   assert.match(g.sent[0].body, /linkedin-job-portal-mon: 2/);
+});
+
+test('buy form emails the Gumroad payment link', () => {
+  const g = ready();
+  g.setTool('owner-tenant-portal', { paymentLink: 'https://pocketools.gumroad.com/l/owner-tenant-portal' });
+  g.sent.length = 0;
+  const r = g.post({ action: 'createLead', name: 'Pat Lee', email: 'pat@example.com', tool: 'owner-tenant-portal', intent: 'buy' });
+  assert.equal(r.ok, true);
+  assert.equal(r.paymentLinkSent, true);
+  const mail = g.sent.find((m) => m.to === 'pat@example.com');
+  assert.match(mail.subject, /checkout link/);
+  assert.match(mail.body, /gumroad\.com\/l\/owner-tenant-portal/);
+  const lead = g.post({ action: 'listLeads' }).leads[0];
+  assert.match(lead.message, /Buy request/);
+  // asking again still re-sends the link
+  g.sent.length = 0;
+  const r2 = g.post({ action: 'createLead', email: 'pat@example.com', tool: 'owner-tenant-portal', intent: 'buy' });
+  assert.equal(r2.paymentLinkSent, true);
+  assert.ok(g.sent.some((m) => m.to === 'pat@example.com' && /checkout link/.test(m.subject)));
+});
+
+test('buy form without a payment link: thanks email and admin warning', () => {
+  const g = ready();
+  g.sent.length = 0;
+  const r = g.post({ action: 'createLead', email: 'q@example.com', tool: 'job-cards', intent: 'buy' });
+  assert.equal(r.paymentLinkSent, false);
+  assert.ok(g.sent.some((m) => /No payment link/.test(m.subject)));
+  assert.ok(g.sent.some((m) => m.to === 'q@example.com' && /Thanks/.test(m.subject)));
+});
+
+test('marketing consent is stored and the marketing list only has opted-in emails', () => {
+  const g = ready();
+  g.post({ action: 'createLead', email: 'yes@example.com', consent: 'yes', source: 'linkedin-otp-mon' });
+  g.post({ action: 'createLead', email: 'no@example.com' });
+  g.post({ action: 'createLead', email: 'no@example.com', consent: 'yes' });
+  const n = g.ctx.refreshMarketingList();
+  assert.equal(n, 2);
+  const rows = g.sheets['Marketing list'].rows;
+  assert.equal(rows[0][0], 'email');
+  assert.deepEqual(rows.slice(1).map((r) => r[0]).sort(), ['no@example.com', 'yes@example.com']);
+  g.post({ action: 'createLead', email: 'never@example.com' });
+  assert.equal(g.ctx.refreshMarketingList(), 2);
+});
+
+test('every form submission emails the admin with the fixed subject and the cc', () => {
+  const g = ready();
+  g.setSetting('ADMIN_CC', 'partner@example.com');
+  g.post({ action: 'createLead', name: 'Lee Park', email: 'lee@example.com', tool: 'job-portal', intent: 'buy' });
+  g.post({ action: 'createLead', name: 'Lee Park', email: 'lee@example.com', tool: 'job-portal', intent: 'buy' });
+  const alerts = g.sent.filter((m) => m.subject === 'LEAD ADDED TO BUSINESS PRODUCT LIST');
+  assert.equal(alerts.length, 2);
+  assert.ok(alerts.every((m) => m.to === 'owner@example.com' && m.cc === 'partner@example.com'));
+  assert.match(alerts[1].body, /Repeat lead/);
 });

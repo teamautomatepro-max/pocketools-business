@@ -14,14 +14,14 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 SITE = ROOT / 'site'
 DOMAIN = 'https://business.getpocketools.com'
 
-# Gumroad product links. Empty = the buy button falls back to /book until the listing is live.
-BUY = {
-    'owner-tenant-portal': '',
-}
+# Launch rule (Fahim, Dec 17): a tool only goes live on the site once its Gumroad listing is ready.
+# status: 'soon' = card only, 'preview' = page built but not launched, 'live' = launched.
+# 'live' needs the published Gumroad link in 'gumroad', or the build stops.
+# The same link goes in the Business Leads sheet, Tools tab, paymentLink column: the buy form emails it.
 
 TOOLS = [
     {'slug': 'owner-tenant-portal', 'drop': '01', 'date': 'Mon, Dec 21', 'trade': 'Property managers',
-     'name': 'Owner &amp; Tenant Portal', 'status': 'live',
+     'name': 'Owner &amp; Tenant Portal', 'status': 'preview', 'gumroad': '',
      'blurb': 'One private link per owner: repair progress, quotes to sign, invoices, documents and messages.'},
     {'slug': 'job-portal', 'drop': '02', 'date': 'Mon, Dec 28', 'trade': 'Remodelers and contractors',
      'name': 'Job Portal', 'status': 'soon',
@@ -59,7 +59,6 @@ def page(path, title, desc, body, og='/img/otp-og.jpg', dark_header=True, noinde
     canon = DOMAIN + (path if path != '/index' else '/')
     top = f'<div class="dark">{header()}' if dark_header else f'{header(False)}'
     robots = '<meta name="robots" content="noindex">' if noindex else ''
-    buy = json.dumps({k: v for k, v in BUY.items() if v})
     doc = f'''<!doctype html>
 <html lang="en">
 <head>
@@ -83,7 +82,6 @@ def page(path, title, desc, body, og='/img/otp-og.jpg', dark_header=True, noinde
 {top}
 {body}
 {FOOTER}
-<script>window.PTB_BUY={buy};</script>
 <script src="/assets/site.js" defer></script>
 </body>
 </html>
@@ -96,7 +94,7 @@ def lead_form(tool='', niche='', button='Notify me', ok='Thanks! You\'re on the 
     return (f'<form class="lead {cls}" data-ok="{html.escape(ok)}"{rev}>'
             f'<label class="sr" for="em-{tool or "x"}-{button[:4]}">Email</label>'
             f'<input id="em-{tool or "x"}-{button[:4]}" type="email" name="email" required autocomplete="email" placeholder="{placeholder}">'
-            f'<input type="hidden" name="tool" value="{tool}"><input type="hidden" name="niche" value="{niche}">'
+            f'<input type="hidden" name="tool" value="{tool}"><input type="hidden" name="niche" value="{niche}"><input type="hidden" name="consent" value="yes">'
             f'<input class="hp" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">'
             f'<button class="btn btn-red" type="submit">{button}</button>'
             f'<div class="form-msg" role="status" aria-live="polite"></div></form>')
@@ -106,8 +104,8 @@ def tool_cards(current='owner-tenant-portal'):
     out = []
     for t in TOOLS:
         now = ' now' if t['slug'] == current else ''
-        state = 'Live' if t['status'] == 'live' else 'Coming soon'
-        link = (f'<a class="card-link" href="/tools/{t["slug"]}/">See the tool</a>' if t['status'] == 'live'
+        state = {'live': 'Live', 'preview': 'Launching'}.get(t['status'], 'Coming soon')
+        link = (f'<a class="card-link" href="/tools/{t["slug"]}/">See the tool</a>' if t['status'] in ('live', 'preview')
                 else f'<a class="card-link" href="/tools/#notify">Get notified</a>')
         out.append(f'<div class="card{now}"><div class="num">{t["drop"]}</div><div class="meta">{t["date"]} &middot; {state}</div>'
                    f'<h3 style="margin-top:6px">{t["trade"]}</h3><p>{t["name"]}</p>{link}</div>')
@@ -144,14 +142,14 @@ def home():
 </div>
 </div>
 <section id="drops"><div class="wrap">
-<div class="sec-head"><h2>A new trade every Monday</h2><p>Each drop is a complete tool with a demo video, a walkthrough and real setup steps. Built on Google Sheets, Drive and Gmail.</p></div>
+<div class="sec-head"><h2>A new trade every Monday</h2><p>Each drop is a complete tool with a walkthrough video and real setup steps. Built on Google Sheets, Drive and Gmail.</p></div>
 <div class="grid g4">{tool_cards()}</div>
 </div></section>
 <section style="padding-top:0"><div class="wrap">
 <div class="sec-head"><h2>How it works</h2></div>
 <div class="grid g3 steps">
-<div class="step"><h3>Pick your tool</h3><p class="note">Watch the demo and check it fits how you work.</p></div>
-<div class="step"><h3>Get your copy</h3><p class="note">Buy the template for $100 and copy it to your Google account in a minute.</p></div>
+<div class="step"><h3>Pick your tool</h3><p class="note">Watch the walkthrough and check it fits how you work.</p></div>
+<div class="step"><h3>Get your copy</h3><p class="note">Enter your email, pay $100 through Gumroad, and your copy link arrives by email.</p></div>
 <div class="step"><h3>Go live, or let us do it</h3><p class="note">Follow the guide, or have it set up with your branding and data.</p></div>
 </div></div></section>
 <section style="padding-top:0"><div class="wrap">
@@ -159,7 +157,7 @@ def home():
 {PRICES}
 </div></section>
 <section style="padding-top:0"><div class="wrap">
-<div class="cta"><div><h2 style="font-size:32px">Get next Monday&rsquo;s drop by email</h2><p>One email a week: the new tool, its demo and the launch price.</p></div>
+<div class="cta"><div><h2 style="font-size:32px">Get next Monday&rsquo;s drop by email</h2><p>One email a week: the new tool, its walkthrough and the launch price.</p></div>
 {lead_form(niche="newsletter", button="Subscribe", ok="You're subscribed. See you Monday.")}</div>
 </div></section>
 </main>'''
@@ -175,13 +173,13 @@ def portal():
 <div class="dropno"><b>01</b><span>Drop 01 &middot; {t["date"]}<br>For property managers</span></div>
 <h1>&ldquo;Any update on the repair?&rdquo; Answered before they ask.</h1>
 <p class="lede">The Owner &amp; Tenant Portal gives each owner one private link with repair progress, quotes to sign, invoices, documents and messages. You run it all from your own Google account.</p>
-<div class="row" style="margin-top:28px"><a class="btn btn-red" href="/tools/owner-tenant-portal/demo">Try the live demo</a><a class="btn btn-line" href="/book?tool=owner-tenant-portal" data-buy="owner-tenant-portal">Get the template for $100</a></div>
+<div class="row" style="margin-top:28px"><a class="btn btn-red" href="/tools/owner-tenant-portal/buy">Get the template for $100</a><a class="btn btn-line" href="#demo">Watch the walkthrough</a></div>
 </div>
 <div class="hero-art"><div class="shot-desk crop"><img src="/img/otp-portal-desk.jpg" alt="The owner's portal: job progress, timeline and messages" width="860" height="883"></div>
 <div class="shot-phone"><img src="/img/otp-phone.jpg" alt="The same portal on a phone" width="430" height="930"></div></div>
 </div>
 </div>
-<nav class="jump" aria-label="On this page"><div class="wrap"><a href="#problem">The problem</a><a href="#demo">Demo</a><a href="#how">How it works</a><a href="#features">Features</a><a href="#scenarios">Examples</a><a href="#limits">Limits</a><a href="#pricing">Pricing</a><a href="#faq">FAQ</a></div></nav>
+<nav class="jump" aria-label="On this page"><div class="wrap"><a href="#problem">The problem</a><a href="#demo">Walkthrough</a><a href="#how">How it works</a><a href="#features">Features</a><a href="#scenarios">Examples</a><a href="#limits">Limits</a><a href="#pricing">Pricing</a><a href="#faq">FAQ</a></div></nav>
 
 <section id="problem"><div class="wrap">
 <div class="sec-head"><h2>Your phone shouldn&rsquo;t be the status page</h2><p>Owners want to know what&rsquo;s happening with their property. Right now the answers live in your texts, your inbox and your head.</p></div>
@@ -194,7 +192,7 @@ def portal():
 <section id="demo" style="padding-top:0"><div class="wrap">
 <div class="sec-head"><h2>See it in 60 seconds</h2></div>
 <div class="video"><video controls preload="none" playsinline poster="/img/otp-video-poster.jpg" width="1920" height="1080"><source src="/video/owner-tenant-portal-demo.mp4" type="video/mp4">Your browser can&rsquo;t play this video.</video></div>
-<p class="note" style="margin-top:12px">Demo with sample data from a fictional company. The property management walkthrough is added to this page during launch week.</p>
+<p class="note" style="margin-top:12px">Walkthrough with sample data from a fictional company. The property management version is added to this page during launch week.</p>
 </div></section>
 
 <section id="how" style="padding-top:0"><div class="wrap">
@@ -242,7 +240,7 @@ def portal():
 
 <section id="pricing" style="padding-top:0"><div class="wrap">
 <div class="sec-head"><h2>Pricing</h2><p>One-time prices in USD. No monthly software fees.</p></div>
-{PRICES.replace('href="/tools/">Choose a tool', 'href="/book?tool=owner-tenant-portal" data-buy="owner-tenant-portal">Get the template')}
+{PRICES.replace('href="/tools/">Choose a tool', 'href="/tools/owner-tenant-portal/buy">Get the template')}
 </div></section>
 
 <section id="faq" style="padding-top:0"><div class="wrap prose">
@@ -257,34 +255,48 @@ def portal():
 </div></section>
 
 <section style="padding-top:0"><div class="wrap">
-<div class="cta"><div><h2 style="font-size:32px">Try it with sample data</h2><p>Get the live demo link by email, or book a 15-minute call.</p></div>
-<div class="row"><a class="btn btn-red" href="/tools/owner-tenant-portal/demo">Try the live demo</a><a class="btn btn-line" href="/book?tool=owner-tenant-portal">Book a call</a></div></div>
+<div class="cta"><div><h2 style="font-size:32px">Ready when you are</h2><p>Get the template for $100, or book a 15-minute call about having it set up for you.</p></div>
+<div class="row"><a class="btn btn-red" href="/tools/owner-tenant-portal/buy">Get the template</a><a class="btn btn-line" href="/book?tool=owner-tenant-portal">Book a call</a></div></div>
 </div></section>
 </main>'''
     return page('/tools/owner-tenant-portal/', 'Owner & Tenant Portal for property managers | Pocketools Business',
                 'One private link per owner: repair progress, quotes to sign, invoices, documents and messages. Runs on your own Google account. Template $100.', body)
 
 
-def demo_gate():
+def buy_page():
     body = f'''<main id="main"><div class="wrap page-hero">
-<p class="eyebrow" style="font-size:13px;color:var(--red-dark);margin:0">Owner &amp; Tenant Portal &middot; Live demo</p>
-<h1 style="margin-top:12px">Try the portal with sample data</h1>
-<p>Enter your email and we&rsquo;ll send you the demo links: the owner&rsquo;s view and the admin dashboard, filled with a fictional company&rsquo;s data.</p>
+<p class="eyebrow" style="font-size:13px;color:var(--red-dark);margin:0">Owner &amp; Tenant Portal &middot; Template $100</p>
+<h1 style="margin-top:12px">Get your copy</h1>
+<p>Enter your details and we&rsquo;ll email you a secure Gumroad checkout link. Once you&rsquo;ve paid, a second email brings your copy link, your licence key and the setup steps.</p>
 </div>
 <section style="padding-top:8px"><div class="wrap">
-{lead_form(tool="owner-tenant-portal", niche="property-management", button="Send me the demo", ok="Done! The demo links are on their way to your inbox.", reveal="after-demo", cls="")}
-<div id="after-demo" hidden tabindex="-1" class="card" style="margin-top:24px;max-width:560px"><h3>While you wait</h3><p>Watch the 60-second demo, or book a call and we&rsquo;ll walk you through it with your own properties.</p><div class="row" style="margin-top:14px"><a class="btn btn-ink" href="/tools/owner-tenant-portal/#demo">Watch the demo</a><a class="btn btn-line" href="/book?tool=owner-tenant-portal">Book a call</a></div></div>
-<p class="note" style="margin-top:18px">We&rsquo;ll also send you the next Monday drop. Unsubscribe any time. <a href="/privacy">Privacy</a></p>
+<div class="grid g2" style="align-items:start">
+<form class="lead stack" data-ok="Check your inbox: your checkout link is on its way.">
+<div class="field"><label for="buy-name">Your name</label><input id="buy-name" name="name" autocomplete="name" required></div>
+<div class="field"><label for="buy-email">Email</label><input id="buy-email" type="email" name="email" autocomplete="email" required></div>
+<div class="field"><label for="buy-company">Business name</label><input id="buy-company" name="company" autocomplete="organization"></div>
+<input type="hidden" name="tool" value="owner-tenant-portal"><input type="hidden" name="niche" value="property-management"><input type="hidden" name="intent" value="buy">
+<label class="check"><input type="checkbox" name="consent" value="yes"> Send me the weekly tool drop and occasional offers from Pocketools. Unsubscribe any time.</label>
+<input class="hp" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+<div><button class="btn btn-red" type="submit">Email me the checkout link</button></div>
+<div class="form-msg" role="status" aria-live="polite"></div>
+<p class="note">One-time price in USD. Payment is handled by Gumroad. <a href="/privacy">Privacy</a></p>
+</form>
+<div class="card"><h3>What happens next</h3>
+<ol style="margin:12px 0 0;padding-left:20px;color:var(--muted)"><li>You get the checkout link by email.</li><li>You pay $100 on Gumroad.</li><li>Your copy link, licence key and setup steps arrive by email.</li><li>Copy it to your Google account and send your owners their links.</li></ol>
+<p style="margin-top:14px">Rather have it set up for you? <a href="/book?tool=owner-tenant-portal&amp;plan=setup">Book a call</a>.</p></div>
+</div>
 </div></section></main>'''
-    return page('/tools/owner-tenant-portal/demo', 'Live demo: Owner & Tenant Portal | Pocketools Business',
-                'Get the live demo links for the Owner & Tenant Portal, filled with sample data.', body, dark_header=False)
+    return page('/tools/owner-tenant-portal/buy', 'Get the Owner & Tenant Portal | Pocketools Business',
+                'Get the Owner & Tenant Portal template for $100. Your checkout link arrives by email.', body, dark_header=False, noindex=True)
 
 
 def tools_index():
     cards = []
     for t in TOOLS:
-        live = t['status'] == 'live'
-        pill = '<span class="pill">Live</span>' if live else '<span class="pill grey">Coming soon</span>'
+        live = t['status'] in ('live', 'preview')
+        pill = ('<span class="pill">Live</span>' if t['status'] == 'live' else
+                f'<span class="pill">Launching {t["date"]}</span>' if live else '<span class="pill grey">Coming soon</span>')
         cta = (f'<a class="card-link" href="/tools/{t["slug"]}/">See the tool</a>' if live
                else '<a class="card-link" href="#notify">Get notified</a>')
         cards.append(f'<div class="card{" now" if live else ""}"><div class="row" style="justify-content:space-between;align-items:center"><span class="num">{t["drop"]}</span>{pill}</div>'
@@ -322,6 +334,7 @@ def book():
 <div class="field"><label for="b-tool">Which tool?</label><select id="b-tool" name="tool"><option value="">Not sure yet</option>{opts}<option value="custom">Something custom</option></select></div>
 <div class="field"><label for="b-msg">What would you like it to do?</label><textarea id="b-msg" name="message"></textarea></div>
 <input type="hidden" name="niche" value="call-request">
+<label class="check"><input type="checkbox" name="consent" value="yes"> Send me the weekly tool drop and occasional offers from Pocketools. Unsubscribe any time.</label>
 <input class="hp" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
 <div><button class="btn btn-red" type="submit">Request a call</button></div>
 <div class="form-msg" role="status" aria-live="polite"></div>
@@ -338,7 +351,7 @@ def about():
 <h2>Why Google</h2>
 <p>Most small businesses already live in Gmail and Google Sheets. Building on top of them means no new logins for your team, no monthly software fees and your data stays in your own account. When a business outgrows Sheets, I rebuild the tool as a full web app.</p>
 <h2>What I&rsquo;m honest about</h2>
-<p>These tools are simple on purpose. They don&rsquo;t take card payments, send texts or support many staff logins out of the box. Each tool page lists its limits, and the demos use fictional companies with sample data.</p>
+<p>These tools are simple on purpose. They don&rsquo;t take card payments, send texts or support many staff logins out of the box. Each tool page lists its limits, and the screenshots use fictional companies with sample data.</p>
 <p><a class="btn btn-red" href="/book">Book a call</a></p>
 </div></section></main>'''
     return page('/about', 'About | Pocketools Business', 'Fahim Feroz Ali with Pocketools: small business tools built on Google Sheets, Drive and Gmail.', body, dark_header=False)
@@ -348,15 +361,16 @@ def legal(kind):
     if kind == 'privacy':
         title, text = 'Privacy', '''<p>Updated December 17, 2026.</p>
 <h2>What we collect</h2><p>When you fill in a form on this site, we receive what you type (such as your name, email, business name and message), the page you were on and how you found us (for example a LinkedIn post).</p>
-<h2>How we use it</h2><p>To reply to you, send the demo or tool you asked for, and send the weekly drop email if you signed up. We don&rsquo;t sell or share your details.</p>
+<h2>How we use it</h2><p>To reply to you, send the checkout link or tool you asked for, and send the weekly drop email if you signed up. We don&rsquo;t sell or share your details.</p>
 <h2>Where it&rsquo;s stored</h2><p>In a private Google Sheet and Gmail account used by Pocketools. Purchases are handled by Gumroad under its own privacy policy.</p>
+<h2>Marketing emails</h2><p>If you subscribe to the weekly drop, or tick the box on a form, we add your email to our marketing list and send you new tools and occasional offers. We record when you agreed.</p>
 <h2>Your choices</h2><p>Every email has a way to unsubscribe. To see or delete what we hold about you, reply to any email from us or use the <a href="/book">contact form</a>.</p>'''
     else:
         title, text = 'Terms', '''<p>Updated December 17, 2026.</p>
 <h2>Templates</h2><p>A template purchase gives you a license to use and change the tool for your own business. You may not resell or share the template itself.</p>
 <h2>Setup and custom work</h2><p>Setup and custom builds are quoted before work starts. The quote describes what&rsquo;s included and the delivery time.</p>
 <h2>Your Google account</h2><p>The tools run on your Google account and are subject to Google&rsquo;s own limits, such as daily email sending limits. You are responsible for your account and the data you store in it.</p>
-<h2>Demos</h2><p>Demos use fictional businesses and sample data.</p>
+<h2>Examples</h2><p>Screenshots, videos and examples on this site use fictional businesses and sample data.</p>
 <h2>Refunds</h2><p>If a template doesn&rsquo;t work as described, contact us within 14 days and we&rsquo;ll fix it or refund you.</p>'''
     body = f'<main id="main"><div class="wrap page-hero"><h1>{title}</h1></div><section style="padding-top:8px"><div class="wrap prose">{text}</div></section></main>'
     return page('/' + kind, f'{title} | Pocketools Business', f'{title} for business.getpocketools.com.', body, dark_header=False)
@@ -369,16 +383,19 @@ def not_found():
 
 PAGES = {
     'index.html': home, 'tools/index.html': tools_index, 'tools/owner-tenant-portal/index.html': portal,
-    'tools/owner-tenant-portal/demo.html': demo_gate, 'pricing.html': pricing, 'book.html': book,
+    'tools/owner-tenant-portal/buy.html': buy_page, 'pricing.html': pricing, 'book.html': book,
     'about.html': about, 'privacy.html': lambda: legal('privacy'), 'terms.html': lambda: legal('terms'),
     '404.html': not_found,
 }
 
-SITEMAP = ['/', '/tools/', '/tools/owner-tenant-portal/', '/tools/owner-tenant-portal/demo', '/pricing', '/book', '/about', '/privacy', '/terms']
+SITEMAP = ['/', '/tools/', '/tools/owner-tenant-portal/', '/pricing', '/book', '/about', '/privacy', '/terms']
 
 
 def main():
     bad = []
+    for t in TOOLS:
+        if t['status'] == 'live' and not t.get('gumroad', '').startswith('https://'):
+            bad.append(f"{t['slug']}: status is live but there is no published Gumroad link (launch rule)")
     for rel, fn in PAGES.items():
         out = SITE / rel
         out.parent.mkdir(parents=True, exist_ok=True)

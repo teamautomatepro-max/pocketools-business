@@ -8,7 +8,8 @@
  *   - /api/payment   -> recordPayment   (Gumroad sale ping, verified with Gumroad first)
  *   - /api/license   -> checkLicense    (tool libraries check, or on first install activate, a licence)
  *
- * Automatic flow: form -> New. Payment -> In progress + copy link email.
+ * Automatic flow: form -> New. Buy form (intent=buy) -> New + email with the tool's Gumroad payment link.
+ * Payment -> In progress + copy link email.
  * First install of the copy (licence activation) -> Done + "you're live" email.
  *
  * Every email goes out from the Google account that deploys this script.
@@ -20,7 +21,7 @@ var SHEETS = { LEADS: 'Leads', TOOLS: 'Tools', TEMPLATES: 'Templates', SETTINGS:
 var LEAD_COLS = [
   'id', 'createdAt', 'name', 'email', 'company', 'niche', 'tool', 'message', 'source', 'page',
   'stage', 'stageChangedAt', 'licenseKey', 'licenseStatus', 'notes', 'lastEmailAt', 'reviewAskedAt',
-  'saleId', 'paidAt', 'amount', 'installedAt'
+  'saleId', 'paidAt', 'amount', 'installedAt', 'marketingConsent'
 ];
 var STAGES = ['New', 'In progress', 'Done', 'Lost'];
 var LICENSE_STATUSES = ['active', 'cancelled'];
@@ -37,6 +38,7 @@ function onOpen() {
     .addItem('Set up sheets and timers', 'setup')
     .addItem('Show the shared secret', 'showSecret')
     .addItem('Send me a test alert', 'sendTestAlert')
+    .addItem('Refresh the marketing list', 'refreshMarketingList')
     .addToUi();
 }
 
@@ -70,6 +72,29 @@ function sendTestAlert() {
     niche: 'Remodelers', tool: 'job-portal', message: 'This is a test alert.', source: 'test', page: '/'
   };
   sendAdminAlert_(lead);
+}
+
+/**
+ * Rebuilds the "Marketing list" tab: one row per email that opted in to marketing emails
+ * (newsletter signups and forms with the consent box ticked). Export it as CSV for any email tool.
+ * Runs daily too, from dailyJob.
+ */
+function refreshMarketingList() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var name = 'Marketing list';
+  var sh = ss.getSheetByName(name) || ss.insertSheet(name);
+  var seen = {};
+  var rows = [];
+  readLeads_().forEach(function (l) {
+    if (!l.marketingConsent || seen[l.email]) return;
+    seen[l.email] = true;
+    rows.push([l.email, l.name, l.company, l.niche, l.tool, l.source, l.marketingConsent, l.stage]);
+  });
+  sh.clearContents();
+  var header = ['email', 'name', 'company', 'niche', 'tool', 'source', 'consentGivenAt', 'stage'];
+  sh.getRange(1, 1, 1, header.length).setValues([header]);
+  if (rows.length) sh.getRange(2, 1, rows.length, header.length).setValues(rows.map(function (r) { return r.map(cellIn_); }));
+  return rows.length;
 }
 
 function installTriggers_() {
@@ -140,6 +165,11 @@ function createLead_(p) {
   if (!isEmail_(lead.email)) return { ok: false, error: 'bad_email' };
   if (!lead.name) lead.name = lead.email.split('@')[0];
 
+  var wantsToBuy = String(p.intent || '') === 'buy';
+  // Email marketing opt-in: the form's consent box, or a newsletter signup. Stored as the date it was given.
+  var consent = String(p.consent || '') === 'yes' ? new Date().toISOString() : '';
+  if (wantsToBuy) lead.message = ('[Buy request] ' + lead.message).trim();
+
   var now = new Date();
   var existing = readLeads_().filter(function (l) {
     return l.email === lead.email && (l.stage === 'New' || l.stage === 'In progress');
@@ -147,10 +177,14 @@ function createLead_(p) {
   if (existing) {
     var note = stamp_(now) + ' Asked again from ' + (lead.source || 'site') + (lead.message ? ': ' + lead.message : '');
     existing.notes = note + (existing.notes ? '\n' + existing.notes : '');
+    if (wantsToBuy && lead.tool && !existing.tool) existing.tool = lead.tool;
+    if (consent && !existing.marketingConsent) existing.marketingConsent = consent;
     writeLead_(existing);
     sendAdminAlert_(lead, existing);
-    log_('createLead', 'repeat ' + existing.id);
-    return { ok: true, duplicate: true };
+    var sentAgain = wantsToBuy ? sendBuyLink_(existing.tool ? existing : lead) : false;
+    if (sentAgain) touchEmail_(existing);
+    log_('createLead', 'repeat ' + existing.id + (wantsToBuy ? ' buy' : ''));
+    return { ok: true, duplicate: true, paymentLinkSent: sentAgain };
   }
 
   lead.id = newId_();
@@ -162,12 +196,32 @@ function createLead_(p) {
   lead.notes = '';
   lead.lastEmailAt = '';
   lead.reviewAskedAt = '';
+  lead.marketingConsent = consent;
   appendLead_(lead);
 
   sendAdminAlert_(lead);
-  if (sendTemplate_('ack', lead)) touchEmail_(lead);
-  log_('createLead', lead.id + ' ' + lead.email);
-  return { ok: true, id: lead.id };
+  var linkSent = false;
+  if (wantsToBuy) {
+    linkSent = sendBuyLink_(lead);
+    if (linkSent) touchEmail_(lead);
+  } else if (sendTemplate_('ack', lead)) {
+    touchEmail_(lead);
+  }
+  log_('createLead', lead.id + ' ' + lead.email + (wantsToBuy ? ' buy' : ''));
+  return { ok: true, id: lead.id, paymentLinkSent: linkSent };
+}
+
+/**
+ * Buy form: emails the tool's Gumroad payment link (Tools tab, paymentLink column).
+ * No link set yet: sends the normal "thanks" email and warns the admin, so nobody is left waiting.
+ */
+function sendBuyLink_(lead) {
+  var tool = toolFor_(lead.tool);
+  if (tool && tool.paymentLink) return sendTemplate_('buy', lead);
+  sendAdmin_('[Action needed] No payment link for ' + (lead.tool || 'unknown tool'),
+    lead.email + ' asked to buy ' + (lead.tool || 'a tool') + ', but the Tools tab has no paymentLink for it. ' +
+    'They got the normal thanks email. Add the Gumroad link, then send it to them by hand.', lead.email);
+  return sendTemplate_('ack', lead) && false;
 }
 
 function listLeads_() {
@@ -256,7 +310,7 @@ function recordPayment_(p) {
       id: newId_(), createdAt: now.toISOString(), name: clean_(p.name, MAX_LEN.name) || email.split('@')[0],
       email: email, company: '', niche: '', tool: tool ? tool.slug : '', message: '', source: 'gumroad', page: '',
       stage: 'New', stageChangedAt: now.toISOString(), licenseKey: '', licenseStatus: '', notes: '',
-      lastEmailAt: '', reviewAskedAt: '', saleId: '', paidAt: '', amount: '', installedAt: ''
+      lastEmailAt: '', reviewAskedAt: '', saleId: '', paidAt: '', amount: '', installedAt: '', marketingConsent: ''
     };
     appendLead_(lead);
     lead = findLead_(lead.id);
@@ -313,6 +367,7 @@ function checkLicense_(p) {
 /* ------------------------------------------------------------------ */
 
 function dailyJob() {
+  try { refreshMarketingList(); } catch (err) { log_('error', 'marketing list: ' + err.message); }
   var now = new Date();
   var leads = readLeads_();
 
@@ -378,9 +433,16 @@ function mondaySummary() {
 /* Email                                                               */
 /* ------------------------------------------------------------------ */
 
+function leadListUrl_() {
+  try { return SpreadsheetApp.getActiveSpreadsheet().getUrl(); } catch (e) { return '-'; }
+}
+
 function sendAdminAlert_(lead, existing) {
-  var subject = (existing ? '[Repeat lead] ' : '[New lead] ') + lead.name + (lead.tool ? ' · ' + lead.tool : '');
+  // Fixed subject so Gmail filters can catch every form submission.
+  var subject = 'LEAD ADDED TO BUSINESS PRODUCT LIST';
   var body = [
+    (existing ? 'Repeat lead (already in the list)' : 'New lead') + (/^\[Buy request\]/.test(lead.message) ? ', asked to buy' : ''),
+    '',
     'Name: ' + lead.name,
     'Email: ' + lead.email,
     'Company: ' + (lead.company || '-'),
@@ -391,15 +453,17 @@ function sendAdminAlert_(lead, existing) {
     'Message:',
     lead.message || '-',
     '',
+    'Lead list: ' + leadListUrl_(),
     'Open the dashboard: ' + setting_('DASHBOARD_URL')
   ].join('\n');
-  sendAdmin_(subject, body, lead.email);
+  sendAdmin_(subject, body, lead.email, setting_('ADMIN_CC'));
 }
 
-function sendAdmin_(subject, body, replyTo) {
+function sendAdmin_(subject, body, replyTo, cc) {
   var to = setting_('ADMIN_EMAIL');
   if (!to || MailApp.getRemainingDailyQuota() < 1) return false;
   var opts = { to: to, subject: subject, body: body, name: 'Pocketools Leads' };
+  if (cc) opts.cc = cc;
   if (replyTo && isEmail_(replyTo)) opts.replyTo = replyTo;
   MailApp.sendEmail(opts);
   return true;
@@ -623,6 +687,7 @@ function newSecret_() {
 
 function seedTools_() {
   return [
+    ['owner-tenant-portal', 'Owner & Tenant Portal', '$100', '', '', '', ''],
     ['job-portal', 'Job Portal', '$100', '', '', '', ''],
     ['document-collector', 'Document Collector', '$100', '', '', '', ''],
     ['rent-repairs', 'Rent & Repairs Portal', '$100', '', '', '', ''],
@@ -635,6 +700,7 @@ function seedSettings_() {
   try { me = Session.getEffectiveUser().getEmail(); } catch (e) { /* not available in tests */ }
   return [
     ['ADMIN_EMAIL', me, 'Where new-lead alerts and summaries go'],
+    ['ADMIN_CC', '', 'Also copied on every new-lead email (comma-separated)'],
     ['SENDER_NAME', 'Fahim at Pocketools', 'The "from" name on emails to leads'],
     ['REPLY_TO', me, 'Where lead replies go'],
     ['BUSINESS_NAME', 'Pocketools Business', 'Used in email templates'],
@@ -648,6 +714,8 @@ function seedSettings_() {
 
 function seedTemplates_() {
   return [
+    ['buy', 'TRUE', 'Your {{toolName}} checkout link',
+      'Hi {{firstName}},\n\nThanks for choosing {{toolName}}. Here is your secure checkout link ({{price}}, one-time, no monthly fees):\n{{paymentLink}}\n\nPayment is handled by Gumroad. As soon as it goes through, you will get a second email with your copy link, your licence key and the setup steps.\n\nWant it set up for you instead? Just reply to this email.\n\n{{senderName}}\n{{businessName}}'],
     ['ack', 'TRUE', 'Thanks, {{firstName}}. Here is what happens next',
       'Hi {{firstName}},\n\nThanks for your interest in {{toolName}}. I have your message and I will reply personally within one working day.\n\nIf you would like to talk it through, you can book a 15-minute call here: {{bookingLink}}\n\n{{senderName}}\n{{businessName}}'],
     ['in_progress', 'TRUE', 'Your {{toolName}} setup: step 1',

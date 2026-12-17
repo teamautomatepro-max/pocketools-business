@@ -28,6 +28,7 @@
 <div class="field"><label for="b-tool">Which tool?</label><select id="b-tool" name="tool"><option value="">Not sure yet</option><option value="owner-tenant-portal">Owner &amp; Tenant Portal</option><option value="job-portal">Job Portal</option><option value="document-collector">Tax-season Document Collector</option><option value="clinic-intake">Clinic Intake &amp; Reminders</option><option value="custom">Something custom</option></select></div>
 <div class="field"><label for="b-msg">What would you like it to do?</label><textarea id="b-msg" name="message"></textarea></div>
 <input type="hidden" name="niche" value="call-request">
+<label class="check"><input type="checkbox" name="consent" value="yes"> Send me the weekly tool drop and occasional offers from Pocketools. Unsubscribe any time.</label>
 <input class="hp" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
 <div><button class="btn btn-red" type="submit">Request a call</button></div>
 <div class="form-msg" role="status" aria-live="polite"></div>
@@ -35,7 +36,6 @@
 <script>(function(){var p=new URLSearchParams(location.search),t=p.get('tool'),s=document.getElementById('b-tool');if(t&&s)s.value=t;var pl=p.get('plan'),m=document.getElementById('b-msg');if(pl&&m&&!m.value)m.value=pl==='fullstack'?'I am interested in a full-stack upgrade.':'I would like help with setup and customization.';})();</script>
 </div></section></main>
 <footer><div class="wrap row"><div>Fahim Feroz Ali with Pocketools. Tools that run on your own Google account.</div><nav aria-label="Footer"><a href="/tools/">Tools</a><a href="/pricing">Pricing</a><a href="/about">About</a><a href="/book">Contact</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a></nav></div></footer>
-<script>window.PTB_BUY={};</script>
 <script src="/assets/site.js" defer></script>
 </body>
 </html>

@@ -1,7 +1,7 @@
 // POST /api/lead : public signup and contact forms on business.getpocketools.com.
 import { json, callBackend, backendReady } from '../_lib/backend.js';
 
-const FIELDS = ['name', 'email', 'company', 'niche', 'tool', 'message', 'source', 'page'];
+const FIELDS = ['name', 'email', 'company', 'niche', 'tool', 'message', 'source', 'page', 'intent', 'consent'];
 
 async function readBody(request) {
   const type = request.headers.get('content-type') || '';
@@ -43,6 +43,8 @@ export async function onRequestPost({ request, env }) {
 
   const lead = {};
   for (const k of FIELDS) lead[k] = String(data[k] || '').trim().slice(0, k === 'message' ? 2000 : 200);
+  if (lead.intent !== 'buy') delete lead.intent;
+  lead.consent = lead.consent === 'yes' ? 'yes' : '';
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(lead.email)) return json({ ok: false, error: 'bad_email' }, 400);
   if (!lead.source) {
     const ref = request.headers.get('referer');

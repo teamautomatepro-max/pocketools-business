@@ -105,6 +105,8 @@ label{font-weight:600;font-size:15px}
 input,select,textarea{font:inherit;padding:13px 14px;border-radius:10px;border:1px solid var(--line);background:#fff;color:var(--ink);min-width:0}
 .cta input{border:0;min-width:260px}
 textarea{min-height:120px}
+.check{display:flex;gap:10px;align-items:flex-start;font-weight:400;font-size:15px;color:var(--muted)}
+.check input{margin-top:4px;width:18px;height:18px;flex:none}
 .hp{position:absolute;left:-9999px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .form-msg{font-size:15px;margin-top:8px;min-height:1.4em}

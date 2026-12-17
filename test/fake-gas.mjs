@@ -31,6 +31,7 @@ class Sheet {
   getRange(r, c, nr = 1, nc = 1) { return new Range(this, r, c, nr, nc); }
   appendRow(row) { this.rows.push(row.slice()); }
   setFrozenRows() {}
+  clearContents() { this.rows = []; return this; }
 }
 
 export function makeGas({ adminEmail = 'owner@example.com' } = {}) {

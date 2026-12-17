@@ -1,4 +1,4 @@
-// Pocketools Business: source tags, lead forms and buy links. Plain JavaScript, no libraries.
+// Pocketools Business: source tags and lead forms (including the buy form). Plain JavaScript, no libraries.
 (function () {
   var KEY = 'ptb_src';
   var params = new URLSearchParams(location.search);
@@ -7,15 +7,6 @@
     if (src) localStorage.setItem(KEY, src.slice(0, 80));
     src = localStorage.getItem(KEY) || '';
   } catch (e) { src = src || ''; }
-
-  // Buy links. Fill in a Gumroad link here once the product exists; until then the button goes to /book.
-  var BUY = window.PTB_BUY || {};
-  document.querySelectorAll('a[data-buy]').forEach(function (a) {
-    var link = BUY[a.getAttribute('data-buy')];
-    if (link) {
-      a.href = link + (src ? (link.indexOf('?') < 0 ? '?' : '&') + 'utm_source=' + encodeURIComponent(src) : '');
-    }
-  });
 
   document.querySelectorAll('form.lead').forEach(function (form) {
     var add = function (name, value) {
