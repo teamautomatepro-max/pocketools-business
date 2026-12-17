@@ -39,6 +39,8 @@ function onOpen() {
     .addItem('Show the shared secret', 'showSecret')
     .addItem('Send me a test alert', 'sendTestAlert')
     .addItem('Refresh the marketing list', 'refreshMarketingList')
+    .addItem('Send me sample emails', 'sendSampleEmails')
+    .addItem('Reset email templates', 'resetEmailTemplates')
     .addToUi();
 }
 
@@ -440,36 +442,49 @@ function leadListUrl_() {
 function sendAdminAlert_(lead, existing) {
   // Fixed subject so Gmail filters can catch every form submission.
   var subject = 'LEAD ADDED TO BUSINESS PRODUCT LIST';
-  var body = [
-    (existing ? 'Repeat lead (already in the list)' : 'New lead') + (/^\[Buy request\]/.test(lead.message) ? ', asked to buy' : ''),
-    '',
-    'Name: ' + lead.name,
-    'Email: ' + lead.email,
-    'Company: ' + (lead.company || '-'),
-    'Niche: ' + (lead.niche || '-'),
-    'Tool: ' + (lead.tool || '-'),
-    'Source: ' + (lead.source || 'direct') + (lead.page ? ' (' + lead.page + ')' : ''),
-    '',
-    'Message:',
-    lead.message || '-',
-    '',
-    'Lead list: ' + leadListUrl_(),
-    'Open the dashboard: ' + setting_('DASHBOARD_URL')
-  ].join('\n');
-  sendAdmin_(subject, body, lead.email, setting_('ADMIN_CC'));
+  var isBuy = /^\[Buy request\]/.test(lead.message);
+  var status = (existing ? 'Repeat lead (already in the list)' : 'New lead') + (isBuy ? ', asked to buy' : '');
+  var tool = toolFor_(lead.tool) || {};
+  var message = String(lead.message || '').replace(/^\[Buy request\]\s*/, '');
+  var rows = [
+    ['Name', lead.name], ['Email', lead.email], ['Company', lead.company || '-'], ['Niche', lead.niche || '-'],
+    ['Tool', tool.name || lead.tool || '-'], ['Source', (lead.source || 'direct') + (lead.page ? ' (' + lead.page + ')' : '')],
+    ['Marketing emails', lead.marketingConsent || (existing && existing.marketingConsent) ? 'Yes, opted in' : 'No']
+  ];
+  var listUrl = leadListUrl_();
+  var text = [status, ''].concat(rows.map(function (r) { return r[0] + ': ' + r[1]; }))
+    .concat(['', 'Message:', message || '-', '', 'Lead list: ' + listUrl, 'Dashboard: ' + setting_('DASHBOARD_URL')]).join('\n');
+
+  var html = '<div style="display:inline-block;margin:0 0 14px;padding:4px 10px;border-radius:999px;background:' + BRAND.redSoft +
+    ';color:' + BRAND.red + ';font-size:13px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;">' + esc_(status) + '</div>' +
+    '<h1 style="margin:0 0 18px;font-family:' + BRAND.head + ';font-size:26px;line-height:1.15;font-weight:800;">' + esc_(lead.name) + '</h1>' +
+    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 18px;border-collapse:collapse;">' +
+    rows.map(function (r) {
+      return '<tr><td style="padding:9px 0;border-bottom:1px solid ' + BRAND.line + ';color:' + BRAND.muted + ';font-size:14px;width:150px;vertical-align:top;">' +
+        esc_(r[0]) + '</td><td style="padding:9px 0;border-bottom:1px solid ' + BRAND.line + ';font-size:15px;font-weight:600;">' + esc_(r[1]) + '</td></tr>';
+    }).join('') + '</table>' +
+    (message ? '<div style="margin:0 0 20px;padding:14px 16px;background:' + BRAND.paper + ';border-radius:10px;font-size:15px;">' + linkify_(message).replace(/\n/g, '<br>') + '</div>' : '') +
+    (/^https?:/.test(listUrl) ? emailButton_('Open the lead list', listUrl) : '') +
+    '<p style="margin:0;font-size:14px;"><a href="mailto:' + esc_(lead.email) + '" style="color:' + BRAND.red + ';">Reply to ' + esc_(lead.name) + '</a>' +
+    (setting_('DASHBOARD_URL') ? ' &nbsp;·&nbsp; <a href="' + esc_(setting_('DASHBOARD_URL')) + '" style="color:' + BRAND.red + ';">Open the dashboard</a>' : '') + '</p>';
+  sendAdmin_(subject, text, lead.email, setting_('ADMIN_CC'),
+    emailShell_(html, { preheader: status + ': ' + lead.name + ', ' + (tool.name || lead.tool || 'no tool'), footer: 'Internal alert from your Pocketools Business lead list.' }));
 }
 
-function sendAdmin_(subject, body, replyTo, cc) {
+function sendAdmin_(subject, body, replyTo, cc, html) {
   var to = setting_('ADMIN_EMAIL');
   if (!to || MailApp.getRemainingDailyQuota() < 1) return false;
-  var opts = { to: to, subject: subject, body: body, name: 'Pocketools Leads' };
+  var opts = {
+    to: to, subject: subject, body: body, name: 'Pocketools Leads',
+    htmlBody: html || emailShell_('<p style="margin:0;">' + linkify_(body).replace(/\n/g, '<br>') + '</p>', { footer: 'Internal alert from your Pocketools Business lead list.' })
+  };
   if (cc) opts.cc = cc;
   if (replyTo && isEmail_(replyTo)) opts.replyTo = replyTo;
   MailApp.sendEmail(opts);
   return true;
 }
 
-/** Sends a Templates-tab email to the lead. Returns true when sent. */
+/** Sends a Templates-tab email to the lead, branded like the site. Returns true when sent. */
 function sendTemplate_(key, lead) {
   var t = readTemplates_()[key];
   if (!t || !t.enabled) return false;
@@ -478,10 +493,14 @@ function sendTemplate_(key, lead) {
     return false;
   }
   var vars = templateVars_(lead);
+  var mail = renderEmail_(t.body, vars, {
+    footer: 'You are getting this because you contacted ' + vars.businessName + ' at business.getpocketools.com.'
+  });
   var opts = {
     to: lead.email,
     subject: fill_(t.subject, vars),
-    body: fill_(t.body, vars),
+    body: mail.text,
+    htmlBody: mail.html,
     name: setting_('SENDER_NAME') || 'Pocketools Business'
   };
   var replyTo = setting_('REPLY_TO');
@@ -491,6 +510,121 @@ function sendTemplate_(key, lead) {
   return true;
 }
 
+/* ------------------------------------------------------------------ */
+/* Branded email layout (matches business.getpocketools.com)           */
+/* ------------------------------------------------------------------ */
+
+var BRAND = {
+  ink: '#151312', paper: '#FBF8F4', card: '#FFFFFF', line: '#E8E1DA', muted: '#6F6763',
+  red: '#EA3639', redSoft: '#FDE9E7',
+  site: 'https://business.getpocketools.com',
+  linkedin: 'https://www.linkedin.com/in/fahimferozali',
+  font: "Inter,'Helvetica Neue',Helvetica,Arial,sans-serif",
+  head: "'Bricolage Grotesque','Helvetica Neue',Helvetica,Arial,sans-serif"
+};
+
+function esc_(v) {
+  return String(v === undefined || v === null ? '' : v)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+/** Escapes text, then turns bare https links into links. */
+function linkify_(text) {
+  return esc_(text).replace(/https?:\/\/[^\s<]+/g, function (u) {
+    return '<a href="' + u + '" style="color:' + BRAND.red + ';">' + u + '</a>';
+  });
+}
+
+function emailButton_(label, url) {
+  return '<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:6px 0 20px;"><tr>' +
+    '<td style="border-radius:10px;background:' + BRAND.red + ';">' +
+    '<a href="' + esc_(url) + '" style="display:inline-block;padding:13px 22px;font-family:' + BRAND.font +
+    ';font-size:16px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:10px;">' + esc_(label) + '</a>' +
+    '</td></tr></table>';
+}
+
+/**
+ * Turns a Templates-tab body into a branded HTML email plus a plain-text copy.
+ * Body rules (one per line):
+ *   [button: Label | {{someLink}}]   a red button; the line is dropped if the link is empty
+ *   [code: {{licenseKey}}]            a highlighted box; dropped if empty
+ *   a blank line starts a new paragraph
+ * The signature and footer are added for you.
+ */
+function renderEmail_(body, vars, opt) {
+  opt = opt || {};
+  var html = [], text = [], para = [];
+  function flush() {
+    if (!para.length) return;
+    html.push('<p style="margin:0 0 16px;">' + para.map(linkify_).join('<br>') + '</p>');
+    text.push(para.join('\n'));
+    para = [];
+  }
+  String(body || '').split(/\r?\n/).forEach(function (raw) {
+    var line = raw.trim();
+    var b = line.match(/^\[button:\s*([^|\]]+?)\s*\|\s*(.+?)\s*\]$/i);
+    var c = line.match(/^\[code:\s*(.+?)\s*\]$/i);
+    if (b) {
+      flush();
+      var url = fill_(b[2], vars).trim();
+      if (/^https?:\/\//.test(url) || /^mailto:/.test(url)) {
+        html.push(emailButton_(fill_(b[1], vars), url));
+        text.push(fill_(b[1], vars) + ': ' + url);
+      }
+    } else if (c) {
+      flush();
+      var code = fill_(c[1], vars).trim();
+      if (code) {
+        html.push('<div style="margin:4px 0 20px;padding:12px 16px;background:' + BRAND.redSoft + ';border-radius:10px;' +
+          'font-family:Menlo,Consolas,monospace;font-size:16px;font-weight:700;letter-spacing:.04em;color:' + BRAND.ink + ';">' + esc_(code) + '</div>');
+        text.push(code);
+      }
+    } else if (!line) {
+      flush();
+    } else {
+      para.push(fill_(raw.replace(/\s+$/, ''), vars));
+    }
+  });
+  flush();
+  var sender = vars.senderName || 'Pocketools Business';
+  var biz = vars.businessName || 'Pocketools Business';
+  html.push('<p style="margin:8px 0 0;">' + esc_(sender) + '<br><span style="color:' + BRAND.muted + ';">' + esc_(biz) + '</span></p>');
+  text.push(sender + '\n' + biz);
+  text.push('---\n' + BRAND.site + '\nLinkedIn: ' + BRAND.linkedin + (opt.footer ? '\n' + opt.footer : ''));
+  return { html: emailShell_(html.join(''), opt), text: text.join('\n\n') };
+}
+
+/** Header with the red P mark, white card, footer with site and LinkedIn links. */
+function emailShell_(inner, opt) {
+  opt = opt || {};
+  return '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
+    '<meta name="color-scheme" content="light"></head>' +
+    '<body style="margin:0;padding:0;background:' + BRAND.paper + ';">' +
+    (opt.preheader ? '<div style="display:none;max-height:0;overflow:hidden;">' + esc_(opt.preheader) + '</div>' : '') +
+    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:' + BRAND.paper + ';">' +
+    '<tr><td align="center" style="padding:28px 14px;">' +
+    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;">' +
+    // header
+    '<tr><td style="padding:0 4px 18px;"><a href="' + BRAND.site + '" style="text-decoration:none;">' +
+    '<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>' +
+    '<td width="34" height="34" align="center" valign="middle" style="width:34px;height:34px;background:' + BRAND.red +
+    ';border-radius:9px;font-family:' + BRAND.head + ';font-size:19px;font-weight:800;color:#ffffff;">P</td>' +
+    '<td style="padding-left:10px;font-family:' + BRAND.head + ';font-size:19px;font-weight:800;color:' + BRAND.ink +
+    ';letter-spacing:-.01em;">Pocketools Business</td></tr></table></a></td></tr>' +
+    // card
+    '<tr><td style="background:' + BRAND.card + ';border:1px solid ' + BRAND.line + ';border-top:4px solid ' + BRAND.red +
+    ';border-radius:16px;padding:30px 30px 26px;font-family:' + BRAND.font + ';font-size:16px;line-height:1.6;color:' + BRAND.ink + ';">' +
+    (opt.heading ? '<h1 style="margin:0 0 16px;font-family:' + BRAND.head + ';font-size:26px;line-height:1.15;font-weight:800;color:' + BRAND.ink + ';">' + esc_(opt.heading) + '</h1>' : '') +
+    inner + '</td></tr>' +
+    // footer
+    '<tr><td style="padding:20px 6px 0;font-family:' + BRAND.font + ';font-size:13px;line-height:1.6;color:' + BRAND.muted + ';">' +
+    'Pocketools Business. Tools that run on your own Google account, with no monthly fees.<br>' +
+    '<a href="' + BRAND.site + '" style="color:' + BRAND.muted + ';">business.getpocketools.com</a> &nbsp;·&nbsp; ' +
+    '<a href="' + BRAND.linkedin + '" style="color:' + BRAND.muted + ';">LinkedIn</a>' +
+    (opt.footer ? '<br>' + esc_(opt.footer) : '') +
+    '</td></tr></table></td></tr></table></body></html>';
+}
+
 function templateVars_(lead) {
   var tool = toolFor_(lead.tool) || {};
   return {
@@ -498,13 +632,13 @@ function templateVars_(lead) {
     firstName: String(lead.name || '').split(' ')[0],
     company: lead.company || 'your business',
     tool: lead.tool || '',
-    toolName: tool.name || 'your tool',
+    toolName: tool.name || 'Pocketools',
     price: tool.price || '',
     copyLink: tool.copyLink || '',
     guideLink: tool.guideLink || '',
     paymentLink: tool.paymentLink || '',
     licenseKey: lead.licenseKey || '',
-    bookingLink: setting_('BOOKING_LINK'),
+    bookingLink: setting_('BOOKING_LINK') || 'https://business.getpocketools.com/book',
     reviewLink: setting_('REVIEW_LINK'),
     businessName: setting_('BUSINESS_NAME') || 'Pocketools Business',
     senderName: setting_('SENDER_NAME') || 'Pocketools Business'
@@ -705,7 +839,7 @@ function seedSettings_() {
     ['REPLY_TO', me, 'Where lead replies go'],
     ['BUSINESS_NAME', 'Pocketools Business', 'Used in email templates'],
     ['DASHBOARD_URL', 'https://business.getpocketools.com/admin/', 'Linked in alert emails'],
-    ['BOOKING_LINK', '', 'Your call booking page'],
+    ['BOOKING_LINK', 'https://business.getpocketools.com/book', 'Your call booking page'],
     ['REVIEW_LINK', '', 'Where clients leave a review. Blank = no review emails'],
     ['STALE_HOURS', '24', 'Remind me about New leads older than this'],
     ['REVIEW_DAYS', '7', 'Days after Done before the review request']
@@ -713,16 +847,39 @@ function seedSettings_() {
 }
 
 function seedTemplates_() {
-  return [
-    ['buy', 'TRUE', 'Your {{toolName}} checkout link',
-      'Hi {{firstName}},\n\nThanks for choosing {{toolName}}. Here is your secure checkout link ({{price}}, one-time, no monthly fees):\n{{paymentLink}}\n\nPayment is handled by Gumroad. As soon as it goes through, you will get a second email with your copy link, your licence key and the setup steps.\n\nWant it set up for you instead? Just reply to this email.\n\n{{senderName}}\n{{businessName}}'],
-    ['ack', 'TRUE', 'Thanks, {{firstName}}. Here is what happens next',
-      'Hi {{firstName}},\n\nThanks for your interest in {{toolName}}. I have your message and I will reply personally within one working day.\n\nIf you would like to talk it through, you can book a 15-minute call here: {{bookingLink}}\n\n{{senderName}}\n{{businessName}}'],
-    ['in_progress', 'TRUE', 'Your {{toolName}} setup: step 1',
-      'Hi {{firstName}},\n\nGreat to be working with you. Here is how we get {{toolName}} running for {{company}}:\n\n1. Open this link and click "Make a copy". The copy goes into your own Google Drive:\n{{copyLink}}\n\n2. In your copy, open the Settings tab and fill in your business name, logo link and brand colors.\n\n3. Paste this licence key into the LICENSE_KEY cell:\n{{licenseKey}}\n\n4. Click Pocketools > Install in your copy and approve the Google permission screen.\n\nThat is it. You will get a confirmation email as soon as your copy is installed. If you get stuck, just reply to this email.\n\n{{senderName}}'],
-    ['done', 'TRUE', '{{toolName}} is live for {{company}}',
-      'Hi {{firstName}},\n\nYour {{toolName}} is set up and ready. Your guide is here: {{guideLink}}\n\nYour licence key, in case you need it: {{licenseKey}}\n\nIf anything looks off, just reply to this email.\n\n{{senderName}}'],
-    ['review', 'TRUE', 'Quick favour, {{firstName}}?',
-      'Hi {{firstName}},\n\nI hope {{toolName}} is saving you some time. If it has been useful, a short review would help other small businesses find it:\n{{reviewLink}}\n\nThank you,\n{{senderName}}']
-  ];
+  // Body rules: [button: Label | {{link}}] makes a red button, [code: {{x}}] a highlighted box. Signature and footer are added automatically.
+  return EMAIL_TEMPLATES.map(function (t) { return [t[0], 'TRUE', t[1], t[2]]; });
+}
+
+var EMAIL_TEMPLATES = [
+  ['buy', 'Your {{toolName}} checkout link',
+    'Hi {{firstName}},\n\nThanks for choosing {{toolName}}. Your secure checkout is ready: {{price}}, one-time, no monthly fees.\n\n[button: Go to secure checkout | {{paymentLink}}]\n\nPayment is handled by Gumroad. As soon as it goes through, a second email brings your copy link, your licence key and the setup steps.\n\nWould you rather have it set up for you? Just reply to this email.'],
+  ['ack', 'Thanks, {{firstName}}. Here is what happens next',
+    'Hi {{firstName}},\n\nThanks for your interest in {{toolName}}. I have your message and I will reply personally within one working day.\n\nWant to talk it through sooner? Pick a time that suits you.\n\n[button: Book a 15-minute call | {{bookingLink}}]'],
+  ['in_progress', 'Your {{toolName}} is ready to set up',
+    'Hi {{firstName}},\n\nThanks for your purchase. Here is how to get {{toolName}} running for {{company}} in about 10 minutes.\n\n1. Make your own copy. It goes straight into your Google Drive.\n\n[button: Make my copy | {{copyLink}}]\n\n2. In your copy, open the Settings tab and add your business name, logo link and brand colours.\n\n3. Paste this licence key into the LICENSE_KEY cell:\n\n[code: {{licenseKey}}]\n\n4. Click Pocketools > Install and approve the Google permission screen.\n\n[button: Open the setup guide | {{guideLink}}]\n\nYou will get a confirmation email as soon as your copy is installed. Stuck? Just reply to this email.'],
+  ['done', '{{toolName}} is live for {{company}}',
+    'Hi {{firstName}},\n\nYour {{toolName}} is set up and ready to use.\n\n[button: Open the setup guide | {{guideLink}}]\n\nYour licence key, in case you need it:\n\n[code: {{licenseKey}}]\n\nIf anything looks off, just reply to this email.'],
+  ['review', 'Quick favour, {{firstName}}?',
+    'Hi {{firstName}},\n\nI hope {{toolName}} is saving you some time. If it has been useful, a short review would help other small businesses find it.\n\n[button: Leave a short review | {{reviewLink}}]\n\nThank you!']
+];
+
+/** Menu item: rewrites the Templates tab with the current branded wording. */
+function resetEmailTemplates() {
+  var sh = sheet_(SHEETS.TEMPLATES);
+  if (!sh) return;
+  if (sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, 4).clearContent();
+  var rows = seedTemplates_();
+  sh.getRange(2, 1, rows.length, 4).setValues(rows);
+  log_('templates', 'reset to branded defaults');
+}
+
+/** Menu item: sends one of every email to ADMIN_EMAIL so you can see how they look. */
+function sendSampleEmails() {
+  var to = setting_('ADMIN_EMAIL');
+  var sample = { name: 'Sample Buyer', email: to, company: 'Example Property Co', tool: 'owner-tenant-portal',
+    niche: 'property-management', source: 'sample', page: '/tools/owner-tenant-portal/buy', message: '[Buy request]',
+    licenseKey: 'PT-SAMPLE-0000', marketingConsent: '' };
+  ['buy', 'ack', 'in_progress', 'done', 'review'].forEach(function (k) { sendTemplate_(k, sample); });
+  sendAdminAlert_(sample);
 }

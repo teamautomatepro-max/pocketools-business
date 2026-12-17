@@ -208,3 +208,16 @@ test('every form submission emails the admin with the fixed subject and the cc',
   assert.ok(alerts.every((m) => m.to === 'owner@example.com' && m.cc === 'partner@example.com'));
   assert.match(alerts[1].body, /Repeat lead/);
 });
+
+test('emails are branded HTML, buttons only when the link exists', () => {
+  const g = ready();
+  g.post({ action: 'createLead', name: 'Ann Lee', email: 'ann@example.com', tool: 'job-portal', message: 'Hi <b>there</b>' });
+  const thanks = g.sent.find((m) => m.to === 'ann@example.com');
+  assert.match(thanks.htmlBody, /Pocketools Business/);
+  assert.match(thanks.htmlBody, /Book a 15-minute call/);
+  assert.match(thanks.body, /Book a 15-minute call: https:\/\//);
+  const alert = g.sent.find((m) => m.subject === 'LEAD ADDED TO BUSINESS PRODUCT LIST');
+  assert.ok(!/<b>there<\/b>/.test(alert.htmlBody), 'lead text is escaped');
+  const r = g.ctx.renderEmail_('Hi\n\n[button: Pay | {{paymentLink}}]\n\n[code: {{licenseKey}}]', { paymentLink: '', licenseKey: '' });
+  assert.ok(!/Pay/.test(r.html) && !/Pay/.test(r.text), 'empty button dropped');
+});
