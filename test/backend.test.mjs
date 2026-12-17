@@ -34,7 +34,7 @@ test('new lead: row saved, admin alerted, lead thanked', () => {
   assert.equal(leads[0].message, '=HYPERLINK("x")', 'message round-trips');
   assert.ok(g.sheets.Leads.rows[1].some((c) => String(c).startsWith("'=")), 'formula is neutralised in the sheet');
   assert.equal(g.sent.length, 2);
-  assert.equal(g.sent[0].subject, '\u{1F45D} LEAD ADDED TO BUSINESS PRODUCT LIST');
+  assert.equal(g.sent[0].subject, '\u{1F4BC} LEAD ADDED TO BUSINESS PRODUCT LIST');
   assert.match(g.sent[0].body, /Dana Reyes/);
   assert.equal(g.sent[0].to, 'owner@example.com');
   assert.equal(g.sent[1].to, 'dana@example.com');
@@ -203,7 +203,7 @@ test('every form submission emails the admin with the fixed subject and the cc',
   g.setSetting('ADMIN_CC', 'partner@example.com');
   g.post({ action: 'createLead', name: 'Lee Park', email: 'lee@example.com', tool: 'job-portal', intent: 'buy' });
   g.post({ action: 'createLead', name: 'Lee Park', email: 'lee@example.com', tool: 'job-portal', intent: 'buy' });
-  const alerts = g.sent.filter((m) => m.subject === '\u{1F45D} LEAD ADDED TO BUSINESS PRODUCT LIST');
+  const alerts = g.sent.filter((m) => m.subject === '\u{1F4BC} LEAD ADDED TO BUSINESS PRODUCT LIST');
   assert.equal(alerts.length, 2);
   assert.ok(alerts.every((m) => m.to === 'owner@example.com' && m.cc === 'partner@example.com'));
   assert.match(alerts[1].body, /Repeat lead/);
@@ -216,7 +216,7 @@ test('emails are branded HTML, buttons only when the link exists', () => {
   assert.match(thanks.htmlBody, /Pocketools Business/);
   assert.match(thanks.htmlBody, /Book a 15-minute call/);
   assert.match(thanks.body, /Book a 15-minute call: https:\/\//);
-  const alert = g.sent.find((m) => m.subject === '\u{1F45D} LEAD ADDED TO BUSINESS PRODUCT LIST');
+  const alert = g.sent.find((m) => m.subject === '\u{1F4BC} LEAD ADDED TO BUSINESS PRODUCT LIST');
   assert.ok(!/<b>there<\/b>/.test(alert.htmlBody), 'lead text is escaped');
   const r = g.ctx.renderEmail_('Hi\n\n[button: Pay | {{paymentLink}}]\n\n[code: {{licenseKey}}]', { paymentLink: '', licenseKey: '' });
   assert.ok(!/Pay/.test(r.html) && !/Pay/.test(r.text), 'empty button dropped');

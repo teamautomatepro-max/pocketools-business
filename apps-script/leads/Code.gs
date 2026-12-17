@@ -645,9 +645,9 @@ function templateVars_(lead) {
   };
 }
 
-/** Every subject starts with the brand emoji (Settings: SUBJECT_EMOJI, default 👝). Never added twice. */
+/** Every subject starts with the brand emoji (Settings: SUBJECT_EMOJI, default 💼). Never added twice. */
 function withEmoji_(subject) {
-  var e = setting_('SUBJECT_EMOJI') || '\uD83D\uDC5D';
+  var e = setting_('SUBJECT_EMOJI') || '\uD83D\uDCBC';
   subject = String(subject || '');
   return subject.indexOf(e) === 0 ? subject : e + ' ' + subject;
 }
@@ -849,7 +849,7 @@ function seedSettings_() {
   return [
     ['ADMIN_EMAIL', me, 'Where new-lead alerts and summaries go'],
     ['ADMIN_CC', '', 'Also copied on every new-lead email (comma-separated)'],
-    ['SUBJECT_EMOJI', '\uD83D\uDC5D', 'Added to the start of every email subject'],
+    ['SUBJECT_EMOJI', '\uD83D\uDCBC', 'Added to the start of every email subject'],
     ['SENDER_NAME', 'Fahim at Pocketools', 'The "from" name on emails to leads'],
     ['REPLY_TO', me, 'Where lead replies go'],
     ['BUSINESS_NAME', 'Pocketools Business', 'Used in email templates'],
