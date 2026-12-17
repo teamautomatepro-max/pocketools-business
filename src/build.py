@@ -52,7 +52,7 @@ def header(dark=True):
 
 FOOTER = ('<footer><div class="wrap row"><div>Fahim Feroz Ali with Pocketools. Tools that run on your own Google account.</div>'
           '<nav aria-label="Footer"><a href="/tools/">Tools</a><a href="/pricing">Pricing</a><a href="/about">About</a>'
-          '<a href="/book">Contact</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a></nav></div></footer>')
+          '<a href="/book">Contact</a><a href="https://www.linkedin.com/in/fahimferozali" rel="noopener">LinkedIn</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a></nav></div></footer>')
 
 
 def page(path, title, desc, body, og='/img/otp-og.jpg', dark_header=True, noindex=False):
@@ -352,7 +352,7 @@ def about():
 <p>Most small businesses already live in Gmail and Google Sheets. Building on top of them means no new logins for your team, no monthly software fees and your data stays in your own account. When a business outgrows Sheets, I rebuild the tool as a full web app.</p>
 <h2>What I&rsquo;m honest about</h2>
 <p>These tools are simple on purpose. They don&rsquo;t take card payments, send texts or support many staff logins out of the box. Each tool page lists its limits, and the screenshots use fictional companies with sample data.</p>
-<p><a class="btn btn-red" href="/book">Book a call</a></p>
+<p><a class="btn btn-red" href="/book">Book a call</a> <a class="btn btn-line" href="https://www.linkedin.com/in/fahimferozali" rel="noopener">Message me on LinkedIn</a></p>
 </div></section></main>'''
     return page('/about', 'About | Pocketools Business', 'Fahim Feroz Ali with Pocketools: small business tools built on Google Sheets, Drive and Gmail.', body, dark_header=False)
 
@@ -403,7 +403,7 @@ def main():
         text = re.sub(r'<[^>]+>', ' ', doc)
         if '\u2013' in doc or '\u2014' in doc:
             bad.append(f'{rel}: long dash')
-        if 'Etsy' in text or 'Fiverr' in text:
+        if re.search(r'etsy|fiverr|upwork', doc, re.I):
             bad.append(f'{rel}: marketplace mention')
         for m in re.finditer(r'(?:src|href)="(/[^"#?]*)"', doc):
             p = m.group(1)
