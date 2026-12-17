@@ -130,7 +130,7 @@ test('daily job reminds about stale leads and asks for reviews', () => {
   const leads = g.sheets.Leads.rows;
   const head = leads[0];
   const old = new Date(Date.now() - 10 * 86400000).toISOString();
-  leads.slice(1).forEach((r) => { r[head.indexOf('stageChangedAt')] = old; r[head.indexOf('createdAt')] = old; });
+  leads.slice(1).forEach((r) => { r[head.indexOf('stageChangedAt')] = old; r[head.indexOf('createdAt')] = old; r[head.indexOf('lastEmailAt')] = old; });
   const doneRow = leads.find((r) => r[head.indexOf('email')] === 'done@example.com');
   doneRow[head.indexOf('stage')] = 'Done';
   g.sent.length = 0;
@@ -227,4 +227,30 @@ test('price shows a dollar sign even when Sheets stores a number', () => {
   assert.equal(g.ctx.priceText_(100), '$100');
   assert.equal(g.ctx.priceText_('$100'), '$100');
   assert.equal(g.ctx.priceText_(''), '');
+});
+
+test('buyers get a day-2 check-in and day-7 tips, one email a day at most', () => {
+  const g = ready();
+  g.post({ action: 'recordPayment', saleId: 'S10', email: 'buyer@example.com', product: 'jobportal' });
+  const leads = g.sheets.Leads.rows;
+  const head = leads[0];
+  const row = leads.find((r) => r[head.indexOf('email')] === 'buyer@example.com');
+  const daysAgo = (n) => new Date(Date.now() - n * 86400000).toISOString();
+  row[head.indexOf('paidAt')] = daysAgo(3);
+  row[head.indexOf('lastEmailAt')] = daysAgo(3);
+  g.sent.length = 0;
+  g.ctx.dailyJob();
+  const first = g.sent.filter((m) => m.to === 'buyer@example.com');
+  assert.equal(first.length, 1);
+  assert.match(first[0].subject, /Need a hand setting up/);
+  assert.match(first[0].htmlBody, /Book a setup call/);
+  g.sent.length = 0;
+  g.ctx.dailyJob();
+  assert.equal(g.sent.filter((m) => m.to === 'buyer@example.com').length, 0, 'no second email the same day');
+  row[head.indexOf('paidAt')] = daysAgo(8);
+  row[head.indexOf('lastEmailAt')] = daysAgo(2);
+  g.ctx.dailyJob();
+  const tips = g.sent.filter((m) => m.to === 'buyer@example.com');
+  assert.equal(tips.length, 1);
+  assert.match(tips[0].subject, /Getting the most from|quick wins/);
 });

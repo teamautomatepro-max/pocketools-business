@@ -21,7 +21,7 @@ var SHEETS = { LEADS: 'Leads', TOOLS: 'Tools', TEMPLATES: 'Templates', SETTINGS:
 var LEAD_COLS = [
   'id', 'createdAt', 'name', 'email', 'company', 'niche', 'tool', 'message', 'source', 'page',
   'stage', 'stageChangedAt', 'licenseKey', 'licenseStatus', 'notes', 'lastEmailAt', 'reviewAskedAt',
-  'saleId', 'paidAt', 'amount', 'installedAt', 'marketingConsent'
+  'saleId', 'paidAt', 'amount', 'installedAt', 'marketingConsent', 'checkinAt', 'tipsAt'
 ];
 var STAGES = ['New', 'In progress', 'Done', 'Lost'];
 var LICENSE_STATUSES = ['active', 'cancelled'];
@@ -386,11 +386,14 @@ function dailyJob() {
       'These leads are still New:\n\n' + lines.join('\n') + '\n\nOpen the dashboard: ' + setting_('DASHBOARD_URL'));
   }
 
+  sendFollowUps_(leads, now);
+
   var reviewDays = Number(setting_('REVIEW_DAYS')) || 7;
   if (setting_('REVIEW_LINK')) {
     leads.forEach(function (l) {
       if (l.stage !== 'Done' || l.reviewAskedAt) return;
       if (now - new Date(l.stageChangedAt) < reviewDays * 86400000) return;
+      if (emailedRecently_(l, now)) return;
       if (sendTemplate_('review', l)) {
         l.reviewAskedAt = now.toISOString();
         l.lastEmailAt = l.reviewAskedAt;
@@ -399,6 +402,42 @@ function dailyJob() {
     });
   }
   log_('dailyJob', stale.length + ' stale');
+}
+
+/**
+ * Buyer follow-ups after payment (Fahim, Dec 17: as smooth as possible for clients).
+ * Day 2: a check-in. Not installed yet -> offer help; installed -> how is it going.
+ * Day 7: tips for getting the most out of the tool. Both offer a setup call.
+ * At most one email per lead per day, so the review request never lands the same day.
+ */
+function sendFollowUps_(leads, now) {
+  var checkinDays = Number(setting_('CHECKIN_DAYS')) || 2;
+  var tipsDays = Number(setting_('TIPS_DAYS')) || 7;
+  leads.forEach(function (l) {
+    if (!l.paidAt || l.stage === 'Lost' || l.licenseStatus === 'cancelled') return;
+    var age = now - new Date(l.paidAt);
+    if (isNaN(age) || emailedRecently_(l, now)) return;
+    var key = '', field = '';
+    if (!l.checkinAt && age >= checkinDays * 86400000) {
+      key = l.installedAt ? 'checkin_live' : 'checkin_setup'; field = 'checkinAt';
+    } else if (!l.tipsAt && age >= tipsDays * 86400000) {
+      key = 'tips'; field = 'tipsAt';
+    }
+    if (!key) return;
+    if (sendTemplate_(key, l)) {
+      l[field] = now.toISOString();
+      l.lastEmailAt = l[field];
+      writeLead_(l);
+    } else {
+      // Template switched off or missing: mark it so we don't retry every day.
+      l[field] = 'skipped ' + now.toISOString();
+      writeLead_(l);
+    }
+  });
+}
+
+function emailedRecently_(l, now) {
+  return l.lastEmailAt && now - new Date(l.lastEmailAt) < 20 * 3600 * 1000;
 }
 
 function mondaySummary() {
@@ -486,7 +525,9 @@ function sendAdmin_(subject, body, replyTo, cc, html) {
 
 /** Sends a Templates-tab email to the lead, branded like the site. Returns true when sent. */
 function sendTemplate_(key, lead) {
-  var t = readTemplates_()[key];
+  // A tool can have its own wording: key "tips:owner-tenant-portal" wins over "tips".
+  var all = readTemplates_();
+  var t = (lead.tool && all[key + ':' + lead.tool]) || all[key];
   if (!t || !t.enabled) return false;
   if (MailApp.getRemainingDailyQuota() < 2) {
     log_('email', 'quota low, skipped ' + key + ' to ' + lead.email);
@@ -857,7 +898,9 @@ function seedSettings_() {
     ['BOOKING_LINK', 'https://business.getpocketools.com/book', 'Your call booking page'],
     ['REVIEW_LINK', '', 'Where clients leave a review. Blank = no review emails'],
     ['STALE_HOURS', '24', 'Remind me about New leads older than this'],
-    ['REVIEW_DAYS', '7', 'Days after Done before the review request']
+    ['REVIEW_DAYS', '7', 'Days after Done before the review request'],
+    ['CHECKIN_DAYS', '2', 'Days after payment before the check-in email'],
+    ['TIPS_DAYS', '7', 'Days after payment before the tips email']
   ];
 }
 
@@ -875,6 +918,14 @@ var EMAIL_TEMPLATES = [
     'Hi {{firstName}},\n\nThanks for your purchase. Here is how to get {{toolName}} running for {{company}} in about 10 minutes.\n\n1. Make your own copy. It goes straight into your Google Drive.\n\n[button: Make my copy | {{copyLink}}]\n\n2. In your copy, open the Settings tab and add your business name, phone and brand colour.\n\n3. Paste this licence key into the LICENSE_KEY cell:\n\n[code: {{licenseKey}}]\n\n4. Click Pocketools > Install, approve the Google permission screen, then follow the short guide to turn on your web app.\n\n[button: Open the setup guide | {{guideLink}}]\n\nYou will get a confirmation email as soon as your copy is installed. Stuck? Just reply to this email.'],
   ['done', '{{toolName}} is live for {{company}}',
     'Hi {{firstName}},\n\nYour {{toolName}} is set up and ready to use.\n\n[button: Open the setup guide | {{guideLink}}]\n\nYour licence key, in case you need it:\n\n[code: {{licenseKey}}]\n\nIf anything looks off, just reply to this email.'],
+  ['checkin_setup', 'Need a hand setting up {{toolName}}?',
+    'Hi {{firstName}},\n\nJust checking in. It looks like {{toolName}} isn\'t installed yet, so here is the short version:\n\n1. Make your copy.\n\n[button: Make my copy | {{copyLink}}]\n\n2. In your copy, click Pocketools > Set up (start here). A panel opens on the right and walks you through the rest: your details, Install, and Turn on my portal.\n\nYour licence key:\n\n[code: {{licenseKey}}]\n\nRather have us do it with you? Pick a time and we will set it up together on a short call.\n\n[button: Book a setup call | {{bookingLink}}]\n\nOr just reply to this email.'],
+  ['checkin_live', 'How is {{toolName}} going?',
+    'Hi {{firstName}},\n\nYour {{toolName}} has been installed for a couple of days, so I wanted to check in. Is everything working the way you hoped?\n\nIf anything is unclear, or you would like it tailored to how {{company}} works, reply to this email or grab a time below.\n\n[button: Book a 15-minute call | {{bookingLink}}]\n\nThe setup guide is here any time:\n\n[button: Open the setup guide | {{guideLink}}]'],
+  ['tips', 'Getting the most from {{toolName}}',
+    'Hi {{firstName}},\n\nA week in, a few things that help most:\n\n1. Try every part with the sample data first, then clear it from the Pocketools panel and add your real records.\n\n2. Keep the Settings tab current: your name, phone and brand colour show up everywhere.\n\n3. Bookmark your dashboard so it is one tap away on your phone.\n\nWant it set up around how {{company}} works, with your branding? We do that from $300.\n\n[button: Book a setup call | {{bookingLink}}]\n\nThe setup guide is here any time:\n\n[button: Open the setup guide | {{guideLink}}]'],
+  ['tips:owner-tenant-portal', '3 quick wins with {{toolName}}',
+    'Hi {{firstName}},\n\nA week in, here are three things that save the most time:\n\n1. Send each person their private link from the dashboard. They stop calling for updates because they can see progress themselves.\n\n2. Tick steps as they happen. Each tick sends a short update email, so you never write one.\n\n3. Keep your price list current in the PriceList tab. Quotes then take a minute, and owners can sign them on their phone.\n\nWhen you are ready, clear the sample data from the Pocketools panel and add your real people.\n\nWant it set up around your properties, your checklists and your branding? We do that from $300.\n\n[button: Book a setup call | {{bookingLink}}]'],
   ['review', 'Quick favour, {{firstName}}?',
     'Hi {{firstName}},\n\nI hope {{toolName}} is saving you some time. If it has been useful, a short review would help other small businesses find it.\n\n[button: Leave a short review | {{reviewLink}}]\n\nThank you!']
 ];
