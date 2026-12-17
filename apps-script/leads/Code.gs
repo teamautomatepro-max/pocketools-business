@@ -475,7 +475,7 @@ function sendAdmin_(subject, body, replyTo, cc, html) {
   var to = setting_('ADMIN_EMAIL');
   if (!to || MailApp.getRemainingDailyQuota() < 1) return false;
   var opts = {
-    to: to, subject: subject, body: body, name: 'Pocketools Leads',
+    to: to, subject: withEmoji_(subject), body: body, name: 'Pocketools Leads',
     htmlBody: html || emailShell_('<p style="margin:0;">' + linkify_(body).replace(/\n/g, '<br>') + '</p>', { footer: 'Internal alert from your Pocketools Business lead list.' })
   };
   if (cc) opts.cc = cc;
@@ -498,7 +498,7 @@ function sendTemplate_(key, lead) {
   });
   var opts = {
     to: lead.email,
-    subject: fill_(t.subject, vars),
+    subject: withEmoji_(fill_(t.subject, vars)),
     body: mail.text,
     htmlBody: mail.html,
     name: setting_('SENDER_NAME') || 'Pocketools Business'
@@ -643,6 +643,13 @@ function templateVars_(lead) {
     businessName: setting_('BUSINESS_NAME') || 'Pocketools Business',
     senderName: setting_('SENDER_NAME') || 'Pocketools Business'
   };
+}
+
+/** Every subject starts with the brand emoji (Settings: SUBJECT_EMOJI, default 👝). Never added twice. */
+function withEmoji_(subject) {
+  var e = setting_('SUBJECT_EMOJI') || '\uD83D\uDC5D';
+  subject = String(subject || '');
+  return subject.indexOf(e) === 0 ? subject : e + ' ' + subject;
 }
 
 /** Sheets turns "$100" into the number 100, so put the dollar sign back. */
@@ -842,6 +849,7 @@ function seedSettings_() {
   return [
     ['ADMIN_EMAIL', me, 'Where new-lead alerts and summaries go'],
     ['ADMIN_CC', '', 'Also copied on every new-lead email (comma-separated)'],
+    ['SUBJECT_EMOJI', '\uD83D\uDC5D', 'Added to the start of every email subject'],
     ['SENDER_NAME', 'Fahim at Pocketools', 'The "from" name on emails to leads'],
     ['REPLY_TO', me, 'Where lead replies go'],
     ['BUSINESS_NAME', 'Pocketools Business', 'Used in email templates'],
