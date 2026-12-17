@@ -633,7 +633,7 @@ function templateVars_(lead) {
     company: lead.company || 'your business',
     tool: lead.tool || '',
     toolName: tool.name || 'Pocketools',
-    price: tool.price || '',
+    price: priceText_(tool.price),
     copyLink: tool.copyLink || '',
     guideLink: tool.guideLink || '',
     paymentLink: tool.paymentLink || '',
@@ -643,6 +643,13 @@ function templateVars_(lead) {
     businessName: setting_('BUSINESS_NAME') || 'Pocketools Business',
     senderName: setting_('SENDER_NAME') || 'Pocketools Business'
   };
+}
+
+/** Sheets turns "$100" into the number 100, so put the dollar sign back. */
+function priceText_(v) {
+  if (v === undefined || v === null || v === '') return '';
+  var t = String(v).trim();
+  return /^\d+(\.\d+)?$/.test(t) ? '$' + t : t;
 }
 
 function fill_(text, vars) {

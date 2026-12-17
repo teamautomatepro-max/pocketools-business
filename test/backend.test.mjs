@@ -221,3 +221,10 @@ test('emails are branded HTML, buttons only when the link exists', () => {
   const r = g.ctx.renderEmail_('Hi\n\n[button: Pay | {{paymentLink}}]\n\n[code: {{licenseKey}}]', { paymentLink: '', licenseKey: '' });
   assert.ok(!/Pay/.test(r.html) && !/Pay/.test(r.text), 'empty button dropped');
 });
+
+test('price shows a dollar sign even when Sheets stores a number', () => {
+  const g = ready();
+  assert.equal(g.ctx.priceText_(100), '$100');
+  assert.equal(g.ctx.priceText_('$100'), '$100');
+  assert.equal(g.ctx.priceText_(''), '');
+});
